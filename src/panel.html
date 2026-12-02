@@ -1870,6 +1870,7 @@ function renderVipGroup(key, title){
       ${dateFilterHTML(key)}
       <div style="display:flex; gap:10px;">
         <button class="btn secondary" id="refreshVipsBtn" title="Actualizar miembros" aria-label="Actualizar" style="width:42px; padding:0; height:42px; display:inline-flex; align-items:center; justify-content:center;"><svg id="refreshVipsIco" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+        <button class="btn secondary" id="sacarInactivosBtn" title="Avisa por Telegram con imagen, saca del grupo VIP a los inactivos y borra sus datos">Sacar inactivos del grupo</button>
         <button class="btn secondary" id="copyVipRegLinkBtn">Copiar link de registro</button>
         <button class="btn secondary" id="exportVipBtn">Exportar CSV</button>
         <button class="btn" id="addVipBtn">+ Nuevo miembro</button>
@@ -1921,6 +1922,20 @@ function renderVipGroup(key, title){
     rerender();
     const el = document.getElementById('vipSearchInput');
     el.focus(); el.setSelectionRange(el.value.length, el.value.length);
+  };
+  document.getElementById('sacarInactivosBtn').onclick = async (e)=>{
+    const btn = e.currentTarget;
+    const n = state[key].filter(v=>effectiveStatus(v, key)==='inactive').length;
+    if(!n){ alert('No hay miembros inactivos: todos están al día ✅'); return; }
+    if(!confirm(`Voy a sacar del grupo VIP a los ${n} miembros inactivos.\n\n• A cada uno le llega un mensaje por Telegram (con imagen) diciendo que se le acabó la membresía y cómo reactivarla.\n• Se le saca del grupo y se borran sus datos del sistema.\n• Los que no entraron con su link no se pueden sacar solos: te los listo en el reporte para que los saques a mano.\n\nTarda unos minutos y el reporte te llega por Telegram. ¿Seguimos?`)) return;
+    btn.disabled = true; const txt = btn.textContent; btn.textContent = 'Enviando…';
+    try{
+      const r = await fetch('/api/win-enviar', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ modo:'vip_sacar_inactivos' }) });
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.error || 'No se pudo conectar con el bot.');
+      alert('Listo, empecé a sacar a los inactivos. 🧹\n\nEn unos minutos te llega el reporte por Telegram con quién salió, a quién no se pudo avisar y a quién tienes que sacar a mano. Luego toca el botón de actualizar (↻) para ver la lista al día.');
+    }catch(err){ alert('No se sacó a nadie: ' + err.message); }
+    btn.disabled = false; btn.textContent = txt;
   };
   document.getElementById('addVipBtn').onclick = ()=>openVipForm(key, rerender);
   document.getElementById('refreshVipsBtn').onclick = ()=>refreshVipGroup(key, title);
@@ -9690,7 +9705,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '2 dic, 08:25';
+const PANEL_VERSION = '2 dic, 08:55';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){

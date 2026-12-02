@@ -46,7 +46,10 @@ async function refrescarTelefonoAgencia() {
     if (/^09\d{8}$/.test(n)) TELEFONO_AGENCIA = n;
   } catch (e) { /* se queda con el último */ }
 }
-const MAX_POR_DIA = 10;
+const MAX_POR_DIA = 30;
+const MAX_POR_CLICK = 40; // al usar el botón del panel
+const fs = require('fs');
+const path = require('path');
 const HORA_SALIDA_MIN = 9 * 60; // 9:00 Ecuador
 
 const idMs = (id) => { const n = parseInt(String(id || '').slice(0, -5), 36); return Number.isFinite(n) ? n : 0; };
@@ -122,9 +125,87 @@ async function desactivarMiembro(id) {
   return out;
 }
 
+// Mensaje (con imagen 4x5) que recibe por Telegram quien ya no tiene membresía. Solo llega si la persona activó los avisos del bot.
+const IMG_VENCIDO = path.join(__dirname, 'assets', 'vip-vencido.png');
+const mensajeVencido = (v) => {
+  const primero = String((v && v.name) || '').split(' ')[0] || '';
+  return `Hola${primero ? ' ' + primero : ''} 👋✨\n\n⏰ Tu membresía VIP de PayWin llegó a su fin y te sacamos del grupo VIP 🔒\n\n🙏 Gracias por haber sido parte de la familia VIP. Estuvimos contigo en cada apuesta 🎯💚\n\n🔥 ¿Quieres seguir recibiendo nuestras apuestas y no perderte las próximas verdes? 🍀💰\n\n👉 Reactiva tu membresía escribiéndonos al ${TELEFONO_AGENCIA} 📲 y te dejamos listo en minutos ⚡\n\n¡Te esperamos de vuelta! 🏆🚀`;
+};
+// Devuelve true si el mensaje llegó. Si la persona nunca activó los avisos (o bloqueó al bot), lanza error.
+async function avisarVencido(tid, v) {
+  const texto = mensajeVencido(v);
+  try {
+    const fd = new FormData();
+    fd.append('chat_id', String(tid)); fd.append('caption', texto.slice(0, 1020));
+    fd.append('photo', new Blob([fs.readFileSync(IMG_VENCIDO)], { type: 'image/png' }), 'vip-vencido.png');
+    const r = await fetch(`https://api.telegram.org/bot${H.TG_TOKEN()}/sendPhoto`, { method: 'POST', body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (j.ok) return true;
+    if (r.status === 403 || r.status === 400 && /chat not found/i.test(j.description || '')) throw new Error(j.description || 'Telegram no dejó escribirle.');
+    console.error('VIP aviso con imagen:', j.description || r.status);
+  } catch (e) { if (/Forbidden|chat not found|blocked/i.test(e.message)) throw e; console.error('VIP aviso con imagen:', e.message); }
+  await H.tg('sendMessage', { chat_id: tid, text: texto }); // sin imagen, por si la foto falló
+  return true;
+}
+
 let salidasHoy = { fecha: '', n: 0 };
 let corriendo = false;
 const intentosFallidos = new Map(); // id -> veces que falló (para no insistir toda la tarde)
+
+const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// Saca del grupo VIP de Telegram a quien ya no tiene membresía: le avisa por Telegram (con imagen), lo saca
+// (ban + unban: puede volver si renueva) y BORRA sus datos. manual=true: lo dispara el botón del panel
+// (sin horario, también los desactivados a mano, reintenta todo y devuelve el reporte). manual=false: la revisión automática.
+async function sacarVencidos({ manual = false } = {}) {
+  const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+  const out = { sacados: [], avisados: 0, sinAviso: [], sinTelegram: [], fallos: [], pendientes: 0, sinGrupo: false, total: 0 };
+  const vips = (await H.leerHoja(HOJA_VIPS)).filter((v) => esVigente(v) && !removido(v));
+  const lista = vips.filter((v) => { const d = diasRestantes(v, hoy); return (d !== null && d < 0) || (manual && String(v.status || '') === 'inactive'); });
+  out.total = lista.length;
+  if (!lista.length) return out;
+  const cfg = (await H.leerHoja(HOJA_CONFIG))[0];
+  if (!cfg || !cfg.chatId) {
+    out.sinGrupo = true;
+    if (!manual && !intentosFallidos.get('cfg')) { intentosFallidos.set('cfg', 1); await novedad('alerta', 'No puedo sacar vencidos del VIP', 'Falta decirle al bot cuál es el grupo VIP: escribe /vipgrupo dentro del grupo de Telegram.'); }
+    return out;
+  }
+  let hechos = 0;
+  const tope = manual ? MAX_POR_CLICK : MAX_POR_DIA - salidasHoy.n;
+  for (const v of lista) {
+    const nombre = v.name || 'un miembro';
+    const tid = String(v.telegramId || '').replace(/\D/g, '');
+    if (!tid) {
+      out.sinTelegram.push({ nombre, contacto: v.contact || '' });
+      if (!manual && !intentosFallidos.get(v.id)) { intentosFallidos.set(v.id, 99); await novedad('alerta', `No pude sacar a ${nombre} del VIP`, 'Venció su membresía pero el bot no tiene su id de Telegram (no entró con su link). Sácalo a mano.'); }
+      continue;
+    }
+    if (!manual && (intentosFallidos.get(v.id) || 0) >= 3) continue;
+    if (hechos >= tope) { out.pendientes++; continue; }
+    try {
+      // 1) aviso por Telegram con imagen (una sola vez por vencimiento; solo llega si activó los avisos)
+      if (String(v.avisoVip) !== String(v.joinDate)) {
+        try { await avisarVencido(tid, v); out.avisados++; } catch (e) { out.sinAviso.push(nombre); console.error('No pude avisarle por Telegram a', nombre, e.message); }
+        await cambiarHojaSafe(HOJA_VIPS, (filas) => filas.map((f) => String(f.id) === String(v.id) ? { ...f, avisoVip: String(f.joinDate) } : f));
+      }
+      // 2) sacarlo del grupo (ban + unban: queda fuera pero puede volver a entrar si renueva)
+      await H.tg('banChatMember', { chat_id: cfg.chatId, user_id: Number(tid) });
+      await H.tg('unbanChatMember', { chat_id: cfg.chatId, user_id: Number(tid), only_if_banned: true });
+      // 3) ELIMINAR todos sus datos del sistema (si quiere volver, se registra de nuevo)
+      await borrarDatosVip(v);
+      hechos++; salidasHoy.n++;
+      out.sacados.push(nombre);
+    } catch (e) {
+      console.error('Error sacando vencido', nombre, e.message);
+      out.fallos.push({ nombre, motivo: String(e.message || e).slice(0, 120) });
+      const n = (intentosFallidos.get(v.id) || 0) + 1;
+      intentosFallidos.set(v.id, n);
+      if (!manual && n >= 3) await novedad('alerta', `No pude sacar a ${nombre} del VIP`, `Venció su membresía. Motivo: ${e.message}. Revisa que el bot sea admin con permiso de banear. Sácalo a mano.`);
+    }
+    await pausa(1200);
+  }
+  return out;
+}
 
 async function procesarVencidos() {
   if (corriendo || process.env.VIP_AUTO_OFF === '1') return;
@@ -136,52 +217,27 @@ async function procesarVencidos() {
   if (salidasHoy.fecha !== hoy) salidasHoy = { fecha: hoy, n: 0 };
   corriendo = true;
   try {
-    // solo miembros activos creados después del corte; los "inactivos" o ya removidos se respetan
-    const vips = (await H.leerHoja(HOJA_VIPS)).filter((v) => esVigente(v) && !removido(v) && String(v.status || 'active') !== 'inactive');
-    const vencidos = vips.filter((v) => { const d = diasRestantes(v, hoy); return d !== null && d < 0; });
-    if (!vencidos.length) return;
-    const cfg = (await H.leerHoja(HOJA_CONFIG))[0];
-    for (const v of vencidos) {
-      if (salidasHoy.n >= MAX_POR_DIA) break;
-      if ((intentosFallidos.get(v.id) || 0) >= 3) continue;
-      const nombre = v.name || 'un miembro';
-      if (!cfg || !cfg.chatId) {
-        if (!intentosFallidos.get('cfg')) { intentosFallidos.set('cfg', 1); await novedad('alerta', 'No puedo sacar vencidos del VIP', 'Falta decirle al bot cuál es el grupo VIP: escribe /vipgrupo dentro del grupo de Telegram.'); }
-        break;
-      }
-      const tid = String(v.telegramId || '').replace(/\D/g, '');
-      if (!tid) {
-        intentosFallidos.set(v.id, 99);
-        await novedad('alerta', `No pude sacar a ${nombre} del VIP`, 'Venció su membresía pero el bot no tiene su id de Telegram (no entró con su link). Sácalo a mano.');
-        continue;
-      }
-      try {
-        // 1) aviso por Telegram (una sola vez por vencimiento; solo llega si la persona activó los avisos)
-        if (String(v.avisoVip) !== String(v.joinDate)) {
-          const primero = String(v.name || '').split(' ')[0] || '';
-          const texto = `Hola ${primero} 👋\n\nTu membresía VIP llegó a su fin y te saqué del grupo. Gracias por haber sido parte 🙌\n\nSi quieres renovar y seguir recibiendo las apuestas, escríbenos al ${TELEFONO_AGENCIA} y te reactivamos.`;
-          await H.tg('sendMessage', { chat_id: tid, text: texto }).catch((e) => console.error('No pude avisarle por Telegram a', nombre, e.message));
-          await cambiarHojaSafe(HOJA_VIPS, (filas) => filas.map((f) => String(f.id) === String(v.id) ? { ...f, avisoVip: String(f.joinDate) } : f));
-        }
-        // 2) sacarlo del grupo (ban + unban: queda fuera pero puede volver a entrar si renueva)
-        await H.tg('banChatMember', { chat_id: cfg.chatId, user_id: Number(tid) });
-        await H.tg('unbanChatMember', { chat_id: cfg.chatId, user_id: Number(tid), only_if_banned: true });
-        // 3) ELIMINAR todos sus datos del sistema (su fila de VIPs y sus registros). Si la persona
-        //    quiere volver, tiene que hacer todo el registro otra vez.
-        await borrarDatosVip(v);
-        salidasHoy.n++;
-        const primero = String(v.name || '').split(' ')[0] || 'Un miembro';
-        await novedad('vip', `${primero} salió del VIP por vencimiento`, 'Se le avisó por Telegram (si activó los avisos), se le sacó del grupo y se borraron sus datos.');
-      } catch (e) {
-        console.error('Error sacando vencido', nombre, e.message);
-        const n = (intentosFallidos.get(v.id) || 0) + 1;
-        intentosFallidos.set(v.id, n);
-        if (n >= 3) await novedad('alerta', `No pude sacar a ${nombre} del VIP`, `Venció su membresía. Motivo: ${e.message}. Revisa que el bot sea admin con permiso de banear. Sácalo a mano.`);
-      }
+    const r = await sacarVencidos({ manual: false });
+    for (const nombre of r.sacados) {
+      const primero = String(nombre).split(' ')[0] || 'Un miembro';
+      await novedad('vip', `${primero} salió del VIP por vencimiento`, 'Se le avisó por Telegram (si activó los avisos), se le sacó del grupo y se borraron sus datos.');
     }
   } catch (e) {
     console.error('Revisión de vencidos VIP:', e.message);
   } finally { corriendo = false; }
+}
+
+// Reporte para el jefe (Telegram) cuando termina el botón "Sacar inactivos del grupo".
+function textoReporte(r) {
+  let t = `🧹 Sacar inactivos del VIP — listo\n\n✅ Sacados del grupo: ${r.sacados.length}`;
+  if (r.sacados.length) t += '\n' + r.sacados.slice(0, 30).map((n) => '• ' + n).join('\n');
+  t += `\n📩 Les llegó el aviso con imagen: ${r.avisados}`;
+  if (r.sinAviso.length) t += `\n🔕 Sin aviso (nunca activaron los avisos del bot): ${r.sinAviso.length}`;
+  if (r.sinTelegram.length) t += `\n\n⚠️ NO pude sacarlos (el bot no tiene su Telegram porque no entraron con su link). Sácalos a mano del grupo:\n` + r.sinTelegram.slice(0, 30).map((x) => `• ${x.nombre}${x.contacto ? ' · ' + x.contacto : ''}`).join('\n');
+  if (r.fallos.length) t += `\n\n❌ Fallaron (${r.fallos.length}):\n` + r.fallos.slice(0, 15).map((x) => `• ${x.nombre}: ${x.motivo}`).join('\n') + '\nRevisa que el bot sea administrador del grupo con permiso de banear.';
+  if (r.pendientes) t += `\n\n⏳ Quedaron ${r.pendientes} para la próxima: vuelve a tocar el botón.`;
+  if (r.sinGrupo) t += '\n\n⚠️ Falta decirle al bot cuál es el grupo VIP: escribe /vipgrupo dentro del grupo de Telegram.';
+  return t.slice(0, 3900);
 }
 
 // ---------- Registro público ----------
@@ -377,6 +433,23 @@ function montar(app, stakes, extra) {
     }
   });
 
+
+  // Botón del panel "Sacar inactivos del grupo": corre en segundo plano y manda el reporte al Telegram del jefe.
+  app.post('/vip/sacar-inactivos', requireApiKey, async (req, res) => {
+    if (corriendo) return res.status(409).json({ error: 'Ya se está sacando a alguien ahora mismo. Espera el reporte por Telegram.' });
+    if (!H.TG_TOKEN()) return res.status(400).json({ error: 'Falta TELEGRAM_BOT_TOKEN en el bot.' });
+    corriendo = true;
+    res.json({ ok: true, enSegundoPlano: true });
+    try {
+      const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+      if (salidasHoy.fecha !== hoy) salidasHoy = { fecha: hoy, n: 0 };
+      const r = await sacarVencidos({ manual: true });
+      await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: r.total ? textoReporte(r) : '🧹 No hay inactivos para sacar: todos están al día ✅' }).catch((e) => console.error('Reporte sacar inactivos:', e.message));
+    } catch (e) {
+      console.error('Sacar inactivos:', e);
+      await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: '❌ No pude sacar a los inactivos: ' + e.message }).catch(() => {});
+    } finally { corriendo = false; }
+  });
 
   // Escucha de Telegram: /vipgrupo, /start vip_<id> y entradas al grupo con un link personal
   H.hooks.push(async (u) => {
@@ -684,4 +757,4 @@ function montar(app, stakes, extra) {
   setTimeout(() => { procesarVencidos().catch(() => {}); }, 90 * 1000);
 }
 
-module.exports = { montar, enviarAlGrupoVip, VIP_WHATSAPP_JID, diasRestantes, procesarVencidos, desactivarMiembro };
+module.exports = { montar, enviarAlGrupoVip, VIP_WHATSAPP_JID, diasRestantes, procesarVencidos, sacarVencidos, desactivarMiembro };

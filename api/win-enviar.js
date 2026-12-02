@@ -86,6 +86,14 @@ module.exports = async function handler(req, res) {
       return;
     }
 
+    if (modo === 'vip_sacar_inactivos') {
+      const botRes = await fetch(`${base}/vip/sacar-inactivos`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': botKey }, body: '{}' });
+      const data = await botRes.json().catch(() => ({}));
+      if (!botRes.ok) { res.status(502).json({ error: data.error || 'El bot no pudo empezar a sacar a los inactivos.' }); return; }
+      res.status(200).json(data);
+      return;
+    }
+
     if (modo === 'grupo_crear') {
       const botRes = await fetch(`${base}/grupo/crear`, {
         method: 'POST',
