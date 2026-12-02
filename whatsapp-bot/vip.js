@@ -23,7 +23,7 @@
 //   anotación en la Bandeja del panel. Medidas de seguridad:
 //     - Solo toca miembros creados DESPUÉS del corte del panel (los anteriores están "ocultos").
 //     - Máximo MAX_POR_DIA personas por día.
-//     - Al salir se ELIMINAN todos sus datos (fila de VIPs y registros); para volver tiene que registrarse de nuevo.
+//     - Al salir NO se borran sus datos: queda en el panel como inactivo (para remarketing) y marcado como ya sacado.
 //     - Si el bot no es admin del grupo o no tiene el id de Telegram de la persona, no marca nada
 //       y deja un aviso en la Bandeja.
 //     - Interruptor de emergencia: variable de Railway VIP_AUTO_OFF=1 (apaga las salidas automáticas).
@@ -155,7 +155,7 @@ const intentosFallidos = new Map(); // id -> veces que falló (para no insistir 
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // Saca del grupo VIP de Telegram a quien ya no tiene membresía: le avisa por Telegram (con imagen), lo saca
-// (ban + unban: puede volver si renueva) y BORRA sus datos. manual=true: lo dispara el botón del panel
+// (ban + unban: puede volver si renueva) y lo deja marcado como ya sacado SIN borrar sus datos. manual=true: lo dispara el botón del panel
 // (sin horario, también los desactivados a mano, reintenta todo y devuelve el reporte). manual=false: la revisión automática.
 async function sacarVencidos({ manual = false } = {}) {
   const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
@@ -191,8 +191,9 @@ async function sacarVencidos({ manual = false } = {}) {
       // 2) sacarlo del grupo (ban + unban: queda fuera pero puede volver a entrar si renueva)
       await H.tg('banChatMember', { chat_id: cfg.chatId, user_id: Number(tid) });
       await H.tg('unbanChatMember', { chat_id: cfg.chatId, user_id: Number(tid), only_if_banned: true });
-      // 3) ELIMINAR todos sus datos del sistema (si quiere volver, se registra de nuevo)
-      await borrarDatosVip(v);
+      // 3) NO se borran sus datos: queda guardado como inactivo (sirve para remarketing). Se marca como "ya sacado"
+      //    (removidoVip = su fecha de ingreso) para no volver a sacarlo; si renueva, la fecha cambia y vuelve a seguirse.
+      await cambiarHojaSafe(HOJA_VIPS, (filas) => filas.map((f) => String(f.id) === String(v.id) ? { ...f, removidoVip: String(f.joinDate) } : f));
       hechos++; salidasHoy.n++;
       out.sacados.push(nombre);
     } catch (e) {
@@ -220,7 +221,7 @@ async function procesarVencidos() {
     const r = await sacarVencidos({ manual: false });
     for (const nombre of r.sacados) {
       const primero = String(nombre).split(' ')[0] || 'Un miembro';
-      await novedad('vip', `${primero} salió del VIP por vencimiento`, 'Se le avisó por Telegram (si activó los avisos), se le sacó del grupo y se borraron sus datos.');
+      await novedad('vip', `${primero} salió del VIP por vencimiento`, 'Se le avisó por Telegram (si activó los avisos) y se le sacó del grupo. Sus datos siguen guardados como inactivo.');
     }
   } catch (e) {
     console.error('Revisión de vencidos VIP:', e.message);
@@ -229,7 +230,7 @@ async function procesarVencidos() {
 
 // Reporte para el jefe (Telegram) cuando termina el botón "Sacar inactivos del grupo".
 function textoReporte(r) {
-  let t = `🧹 Sacar inactivos del VIP — listo\n\n✅ Sacados del grupo: ${r.sacados.length}`;
+  let t = `🧹 Sacar inactivos del VIP — listo\n(sus datos siguen guardados como inactivos)\n\n✅ Sacados del grupo: ${r.sacados.length}`;
   if (r.sacados.length) t += '\n' + r.sacados.slice(0, 30).map((n) => '• ' + n).join('\n');
   t += `\n📩 Les llegó el aviso con imagen: ${r.avisados}`;
   if (r.sinAviso.length) t += `\n🔕 Sin aviso (nunca activaron los avisos del bot): ${r.sinAviso.length}`;
