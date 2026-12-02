@@ -168,9 +168,7 @@ require('./comprobantes').montar(stakes, app); // capturas de pago de stake y re
 require('./regalito').montar(app, stakes, { requireApiKey });
 require('./canales').montar(app, stakes, { requireApiKey });
 require('./cuadre').montar(stakes); // cuadre financiero automático al aprobar pagos // canales privados de Telegram (stake y regalito)
-const atencion = require('./atencion');
-atencion.montar(app, stakes, { requireApiKey }); // segundo número de WhatsApp: atención al cliente (recargas)
-require('./alertas').montar(stakes, () => ({ conectado: connected, desde: desconectadoDesde, ultimoCierre }), require('./comprobantes'), atencion.estado); // avisos por Telegram cuando algo falla
+require('./alertas').montar(stakes, () => ({ conectado: connected, desde: desconectadoDesde, ultimoCierre }), require('./comprobantes')); // avisos por Telegram cuando algo falla
 require('./numero').montar(stakes); // seguro del número del CTA en cada envío a grupos
 require('./espera').montar(stakes); // /espera y botón "Sacar de espera y dar link"
 require('./pay').montar(app, stakes, { requireApiKey }); // registro VIP (Telegram) + salida automática de vencidos
