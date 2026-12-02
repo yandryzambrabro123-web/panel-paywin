@@ -7736,7 +7736,7 @@ function openWinCaptionConfirm(kind, grupos, caption, thumb, sendImage, redactCt
     ${kind === 'ganada' ? `<div class="field">
       <label style="display:flex; gap:8px; align-items:center; font-size:13px; margin-top:10px; cursor:pointer;"><input type="checkbox" id="f-winGuardarGanada"> 📌 Guardarla también para publicarla mañana (ganadas de ayer)</label>
       <button class="btn secondary" type="button" id="winGuardarGanadaBtn" style="width:100%; margin-top:8px; font-size:12.5px;">📌 Solo guardar para mañana (sin mandar hoy)</button>
-    </div>` : (kind === 'nueva_apuesta' ? `<div style="font-size:12px; color:var(--muted); margin:0 0 12px;">📋 Esta apuesta NO se registra sola: cuando termines de mandarla, toca «Registrar apuesta en el panel» (abajo).</div>` : (WIN_AUTO_REG[kind] ? `<div style="font-size:12px; color:var(--muted); margin:0 0 12px;">📋 Se registra sola en el panel (${WIN_AUTO_REG[kind].etiqueta}) al mandarla, con la foto y el texto.</div>` : ''))}
+    </div>` : (kind === 'nueva_apuesta' ? `<div style="font-size:12px; color:var(--muted); margin:0 0 12px;">📋 Después de mandarla, al tocar «Listo, cerrar» se registra sola en el panel (en segundo plano). Si quieres, también puedes tocar «Registrar apuesta en el panel» (abajo).</div>` : (WIN_AUTO_REG[kind] ? `<div style="font-size:12px; color:var(--muted); margin:0 0 12px;">📋 Se registra sola en el panel (${WIN_AUTO_REG[kind].etiqueta}) al mandarla, con la foto y el texto.</div>` : ''))}
     <div style="font-size:12px; color:var(--muted); margin:2px 0 14px;">Los grupos con bot conectado se mandan solos en un toque. Los demás copian el texto y abren el chat para pegar y enviar.</div>
     ${groupButtonsHTML}
     ${canalBtnHTML}
@@ -7745,9 +7745,20 @@ function openWinCaptionConfirm(kind, grupos, caption, thumb, sendImage, redactCt
       <button class="btn secondary" id="winCaptionDoneBtn">Listo, cerrar</button>
     </div>
   `);
-  let winRegManualHecho = false, winMandoAlgo = false;
+  let winRegManualHecho = false, winMandoAlgo = false, registroSnap = null;
   document.getElementById('winCaptionDoneBtn').onclick = ()=>{
-    if(regManualOn && !winRegManualHecho && !confirm('⚠️ No has registrado ' + (kind === 'ganada' ? 'la ganada' : 'la apuesta') + ' en el sistema.\n\nAceptar = cerrar sin registrar\nCancelar = volver para registrarla')) return;
+    // Sin advertencia: si ya mandaste y todavía no tocaste «Registrar», al cerrar se registra SOLA en segundo plano.
+    if(regManualOn && !winRegManualHecho){
+      // Se toma lo que hay escrito AHORA (el modal se cierra y puede abrirse otro enseguida).
+      registroSnap = { caja: (document.getElementById('f-winCaptionConfirm') || {}).value || '', tipo: (document.getElementById('f-winRegTipo') || {}).value || '' };
+      const botonesEnvio = [...document.querySelectorAll('#modalBody [data-win-auto-group], #modalBody [data-win-canal-ganada], #modalBody [data-win-send-group], #modalBody #winMandarCanalBtn')];
+      if(winMandoAlgo) registrarEnSegundoPlano();
+      else if(botonesEnvio.some(b=>/Mandando/i.test(b.textContent))){
+        // Hay un envío en marcha: cuando termine bien, se registra solo.
+        winRegEnCursoSumar(1);
+        (async ()=>{ for(let i=0; i<80 && !winMandoAlgo && botonesEnvio.some(b=>/Mandando/i.test(b.textContent)); i++) await new Promise(r=>setTimeout(r, 500)); winRegEnCursoSumar(-1); if(winMandoAlgo) registrarEnSegundoPlano(); })();
+      }
+    }
     closeModal(); renderWin();
   };
   const regBtn = document.getElementById('winRegManualBtn');
@@ -7759,11 +7770,11 @@ function openWinCaptionConfirm(kind, grupos, caption, thumb, sendImage, redactCt
     if(regBtn && document.body.contains(regBtn)){ regBtn.disabled = false; regBtn.textContent = kind === 'ganada' ? '📋 Registrar ganada en el sistema' : '📋 Registrar apuesta en el panel'; }
     alert('⚠️ NO se registró ' + (kind === 'ganada' ? 'la ganada' : 'la apuesta') + ' en el sistema: ' + msg + '\n\nVuelve a mandarla o regístrala a mano.');
   };
-  if(regBtn) regBtn.onclick = ()=>{
+  const registrarEnSegundoPlano = ()=>{
     if(winRegManualHecho) return;
     if(kind === 'ganada'){
-      const bx = document.getElementById('f-winCaptionConfirm');
-      const textoG = winCaptionDestino((bx && bx.value.trim()) || caption, (grupos && grupos[0]) || '');
+      const cajaG = registroSnap ? registroSnap.caja : ((document.getElementById('f-winCaptionConfirm') || {}).value || '');
+      const textoG = winCaptionDestino(cajaG.trim() || caption, (grupos && grupos[0]) || '');
       const grupoG = (grupos && grupos[0]) || '';
       winRegManualHecho = true; regListo('Registrando… ya puedes cerrar ✓');
       winRegEnCursoSumar(1);
@@ -7780,11 +7791,10 @@ function openWinCaptionConfirm(kind, grupos, caption, thumb, sendImage, redactCt
       })();
       return;
     }
-    const selT = document.getElementById('f-winRegTipo');
-    const tipo = regTipoDef || (selT && selT.value) || '';
+    const tipo = regTipoDef || (registroSnap ? registroSnap.tipo : ((document.getElementById('f-winRegTipo') || {}).value || '')) || '';
     if(!tipo) return alert('Elige si es VIP, gratis o live.');
-    const box = document.getElementById('f-winCaptionConfirm');
-    const texto = winCaptionDestino((box && box.value.trim()) || caption, (grupos && grupos[0]) || '');
+    const cajaN = registroSnap ? registroSnap.caja : ((document.getElementById('f-winCaptionConfirm') || {}).value || '');
+    const texto = winCaptionDestino(cajaN.trim() || caption, (grupos && grupos[0]) || '');
     winRegManualHecho = true; regListo('Registrando… ya puedes cerrar ✓');
     winRegEnCursoSumar(1);
     (async ()=>{
@@ -7795,6 +7805,7 @@ function openWinCaptionConfirm(kind, grupos, caption, thumb, sendImage, redactCt
       finally{ winRegEnCursoSumar(-1); }
     })();
   };
+  if(regBtn) regBtn.onclick = registrarEnSegundoPlano;
   const winPonerTituloGanada = ()=>{
     const sel = document.getElementById('f-winGanadaBet'), box = document.getElementById('f-winCaptionConfirm');
     if(!sel || !box || !sel.value) return;
@@ -9741,7 +9752,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '2 dic, 10:20';
+const PANEL_VERSION = '2 dic, 10:55';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
