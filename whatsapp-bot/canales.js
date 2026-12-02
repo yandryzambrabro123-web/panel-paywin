@@ -172,27 +172,36 @@ async function vaciar({ clave, conservar }) {
   if (!c) throw new Error(`Falta el canal de ${clave}.`);
   const fijos = new Set((conservar || []).map(String));
 
-  // 1) Contenido: manda un mensaje de prueba para saber cuál es el último código y borra de 1 hasta ese código en tandas de 100.
-  let borrados = 0, noBorrados = 0, motivo = '', ultimo = 0;
+  // 1) Contenido: manda un mensaje de prueba para saber cuál es el último código y borra de ESE hacia atrás (del más nuevo al más viejo)
+  //    en tandas de 100. Telegram NO deja que un bot borre mensajes de más de 48 horas: como todo lo anterior a eso tampoco se puede borrar,
+  //    cuando aparecen muchos seguidos que no se pueden se deja de buscar (así nunca se queda sin borrar lo reciente ni la prueba).
+  let borrados = 0, noBorrados = 0, motivo = '', ultimo = 0, viejos = 0;
   const motivos = {};
   const anotar = (e) => { const m = String((e && e.message) || e).replace(/^Telegram[^:]*:\s*/i, '').slice(0, 140); motivos[m] = (motivos[m] || 0) + 1; if (!motivo) motivo = m; return m; };
   try {
     const sonda = await H.tg('sendMessage', { chat_id: c.chatId, text: '🧹', disable_notification: true });
     ultimo = sonda.message_id;
-    for (let ini = 1; ini <= ultimo; ini += 100) {
-      const ids = []; for (let i = ini; i < ini + 100 && i <= ultimo; i++) ids.push(i);
+    let sinPermiso = false, rendido = false;
+    for (let fin = ultimo; fin >= 1 && !rendido && !sinPermiso; fin -= 100) {
+      const ini = Math.max(1, fin - 99);
+      const ids = []; for (let i = fin; i >= ini; i--) ids.push(i);
       try { await H.tg('deleteMessages', { chat_id: c.chatId, message_ids: ids }); borrados += ids.length; }
       catch (e) {
         const m = anotar(e);
-        if (/not enough rights|admin|forbidden|rights/i.test(m)) { noBorrados += ultimo - ini + 1; break; } // sin permiso: no sigue intentando uno por uno
+        if (/not enough rights|admin|forbidden|rights/i.test(m)) { noBorrados += fin; sinPermiso = true; break; } // sin permiso: no sigue intentando uno por uno
         let seguidos = 0;
-        for (let k = 0; k < ids.length; k++) {
+        for (let k = 0; k < ids.length; k++) { // del más nuevo al más viejo
           try { await H.tg('deleteMessage', { chat_id: c.chatId, message_id: ids[k] }); borrados++; seguidos = 0; }
-          catch (e2) { noBorrados++; seguidos++; anotar(e2); if (seguidos >= 25) { noBorrados += ids.length - k - 1; break; } }
+          catch (e2) {
+            const m2 = anotar(e2); seguidos++;
+            if (/can't be deleted|too old|older/i.test(m2)) viejos++; // más de 48 h (o ya no existe)
+            if (seguidos >= 40) { rendido = true; break; } // lo que sigue hacia atrás es más viejo todavía
+          }
         }
       }
       await pausa(150);
     }
+    noBorrados = sinPermiso ? noBorrados : viejos;
   } catch (e) { throw new Error('No pude borrar el contenido: ' + e.message); }
 
   // 2) Miembros
@@ -218,7 +227,7 @@ function reporteVaciar(clave, r) {
   const nom = clave === 'stake' ? 'stake de pago' : 'regalito';
   let t = `🧹 <b>Canal de ${nom} vaciado</b>\nMiembros sacados: ${r.sacados}${r.fallos ? ` (no pude sacar a ${r.fallos})` : ''}\n`;
   if (!r.noBorrados) t += `Contenido: borrado todo (mensajes 1 a ${r.ultimo}).`;
-  else t += `⚠️ <b>Contenido: NO se pudo borrar todo</b> (${r.noBorrados} mensajes quedaron).\nMotivo: ${H.esc(r.motivo || 'desconocido')}\n\nRevisa que el bot sea administrador del canal con el permiso <b>"Eliminar mensajes"</b> (y "Publicar mensajes"). Los mensajes de más de 48 horas a veces Telegram no deja borrarlos al bot: en ese caso bórralos tú desde Telegram (selecciona todo y elimina).`;
+  else t += `✅ Lo reciente ya se borró.\n⚠️ Quedaron ${r.noBorrados} mensajes de MÁS DE 48 HORAS: Telegram no deja que un bot los borre.\nBórralos tú a mano: abre el canal, toca un mensaje, selecciona todos (en Telegram Web: clic en el primero y Mayús + clic en el último) y elimina.\n\nSi no se borra NI lo reciente, revisa que el bot sea administrador del canal con el permiso <b>"Eliminar mensajes"</b>. Motivo: ${H.esc(r.motivo || 'desconocido')}`;
   return t;
 }
 
