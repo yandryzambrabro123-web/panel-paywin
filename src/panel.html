@@ -1850,7 +1850,11 @@ async function refreshVipGroup(key, title){
 function renderVipGroup(key, title){
   const q = (state.vipSearch[key] || '').trim();
   const norm = t => String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  const rows = filterByDate(state[key], 'joinDate', key).filter(v=>{
+  state.vipTab = state.vipTab || {};
+  const tab = state.vipTab[key] === 'inactive' ? 'inactive' : 'active'; // por defecto: Activos
+  const nActivos = state[key].filter(v=>effectiveStatus(v, key)==='active').length;
+  const nInactivos = state[key].filter(v=>effectiveStatus(v, key)==='inactive').length;
+  const rows = filterByDate(state[key], 'joinDate', key).filter(v=>effectiveStatus(v, key)===tab).filter(v=>{
     if(!q) return true;
     const nq = norm(q);
     return norm(v.name).includes(nq) || norm(v.cedula).includes(nq) || norm(v.contact).includes(nq);
@@ -1861,7 +1865,7 @@ function renderVipGroup(key, title){
     <div class="toolbar">
       <div>
         <div class="page-title">${title}</div>
-        <div class="page-sub">${rows.length} mostrados · ${state[key].filter(v=>effectiveStatus(v, key)==='active').length} activos en total${isDailyGroup(key) ? ' · duración fija de 7 días' : ''}</div>
+        <div class="page-sub">${rows.length} mostrados · ${nActivos} activos · ${nInactivos} inactivos${isDailyGroup(key) ? ' · duración fija de 7 días' : ''}</div>
       </div>
       ${dateFilterHTML(key)}
       <div style="display:flex; gap:10px;">
@@ -1875,7 +1879,11 @@ function renderVipGroup(key, title){
       <span class="search-icon">&#128269;</span>
       <input id="vipSearchInput" type="search" placeholder="Buscar por nombre, cédula o teléfono..." value="${q.replace(/"/g,'&quot;')}" autocomplete="off">
     </div>
-    ${inactiveTotal > 0 ? `<div class="alert-banner">
+    <div class="day-tabs vip-tabs">
+      <div class="day-tab ${tab==='active'?'active':''}" data-vip-tab="active">Activos<span class="day-tab-sub">· ${nActivos}</span></div>
+      <div class="day-tab ${tab==='inactive'?'active':''}" data-vip-tab="inactive">Inactivos<span class="day-tab-sub">· ${nInactivos}</span></div>
+    </div>
+    ${tab==='inactive' && inactiveTotal > 0 ? `<div class="alert-banner">
       <span class="alert-dot"></span>
       <div><strong>${inactiveTotal} miembro${inactiveTotal>1?'s':''} inactivo${inactiveTotal>1?'s':''}</strong> en ${title}${inactiveNames.length ? `: ${inactiveNames.join(', ')}${inactiveTotal>inactiveNames.length?'…':''}` : ''}. Revisa su renovación o pago.</div>
     </div>` : ''}
@@ -1901,11 +1909,12 @@ function renderVipGroup(key, title){
             </div>
           </td>
         </tr>`;}).join('')}
-      </tbody></table>` : `<div class="empty">No hay miembros para mostrar con este filtro.</div>`}
+      </tbody></table>` : `<div class="empty">${tab==='inactive' ? 'No hay miembros inactivos con este filtro.' : 'No hay miembros activos con este filtro.'}</div>`}
     </div>
   `;
   const rerender = ()=>renderVipGroup(key, title);
   wireDateFilter(key, rerender);
+  document.querySelectorAll('[data-vip-tab]').forEach(t=>t.onclick=()=>{ state.vipTab[key] = t.dataset.vipTab; rerender(); });
   const searchEl = document.getElementById('vipSearchInput');
   searchEl.oninput = ()=>{
     state.vipSearch[key] = searchEl.value;
@@ -9681,7 +9690,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '2 dic, 08:10';
+const PANEL_VERSION = '2 dic, 08:25';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
