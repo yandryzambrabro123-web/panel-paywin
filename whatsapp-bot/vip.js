@@ -185,7 +185,7 @@ async function sacarVencidos({ manual = false } = {}) {
     try {
       // 1) aviso por Telegram con imagen (una sola vez por vencimiento; solo llega si activó los avisos)
       if (String(v.avisoVip) !== String(v.joinDate)) {
-        try { await avisarVencido(tid, v); out.avisados++; } catch (e) { out.sinAviso.push(nombre); console.error('No pude avisarle por Telegram a', nombre, e.message); }
+        try { await avisarVencido(tid, v); out.avisados++; } catch (e) { out.sinAviso.push({ nombre, contacto: v.contact || '' }); console.error('No pude avisarle por Telegram a', nombre, e.message); }
         await cambiarHojaSafe(HOJA_VIPS, (filas) => filas.map((f) => String(f.id) === String(v.id) ? { ...f, avisoVip: String(f.joinDate) } : f));
       }
       // 2) sacarlo del grupo (ban + unban: queda fuera pero puede volver a entrar si renueva)
@@ -230,11 +230,13 @@ async function procesarVencidos() {
 
 // Reporte para el jefe (Telegram) cuando termina el botón "Sacar inactivos del grupo".
 function textoReporte(r) {
+  const wa = require('./canales').waLink;
+  const linea = (x) => `• ${x.nombre}${x.contacto ? ' · ' + x.contacto : ''}${wa(x.contacto) ? '\n  💬 ' + wa(x.contacto) : ''}`;
   let t = `🧹 Sacar inactivos del VIP — listo\n(sus datos siguen guardados como inactivos)\n\n✅ Sacados del grupo: ${r.sacados.length}`;
   if (r.sacados.length) t += '\n' + r.sacados.slice(0, 30).map((n) => '• ' + n).join('\n');
-  t += `\n📩 Les llegó el aviso con imagen: ${r.avisados}`;
-  if (r.sinAviso.length) t += `\n🔕 Sin aviso (nunca activaron los avisos del bot): ${r.sinAviso.length}`;
-  if (r.sinTelegram.length) t += `\n\n⚠️ NO pude sacarlos (el bot no tiene su Telegram porque no entraron con su link). Sácalos a mano del grupo:\n` + r.sinTelegram.slice(0, 30).map((x) => `• ${x.nombre}${x.contacto ? ' · ' + x.contacto : ''}`).join('\n');
+  t += `\n📩 Les llegó el mensaje con imagen por Telegram: ${r.avisados}`;
+  if (r.sinAviso.length) t += `\n\n🔕 Sacados, pero el mensaje NO les llegó (nunca abrieron el bot en Telegram). Escríbeles por WhatsApp:\n` + r.sinAviso.slice(0, 30).map(linea).join('\n');
+  if (r.sinTelegram.length) t += `\n\n⚠️ NO pude sacarlos ni avisarles: el bot no sabe quiénes son en Telegram (no entraron con su link de registro). Sácalos a mano del grupo y escríbeles por WhatsApp:\n` + r.sinTelegram.slice(0, 30).map(linea).join('\n');
   if (r.fallos.length) t += `\n\n❌ Fallaron (${r.fallos.length}):\n` + r.fallos.slice(0, 15).map((x) => `• ${x.nombre}: ${x.motivo}`).join('\n') + '\nRevisa que el bot sea administrador del grupo con permiso de banear.';
   if (r.pendientes) t += `\n\n⏳ Quedaron ${r.pendientes} para la próxima: vuelve a tocar el botón.`;
   if (r.sinGrupo) t += '\n\n⚠️ Falta decirle al bot cuál es el grupo VIP: escribe /vipgrupo dentro del grupo de Telegram.';
