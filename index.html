@@ -5741,9 +5741,9 @@ function openTestimonioUploadModal(){
 }
 
 // ---------- Apuestas censuradas: captura de lo que mandaste a los grupos privados, con los picks tapados, para el gratis ----------
-function openApuestasCensuradasModal(){
+function openApuestasCensuradasManualModal(){
   openModal(`
-    <h3>Mandar apuestas censuradas</h3>
+    <h3>Subir captura a mano</h3>
     <div style="font-size:12.5px; color:var(--muted); margin-bottom:12px;">Sube la captura de las apuestas que mandaste al grupo privado. En el paso siguiente tapas los picks con el dedo o el mouse y se manda al gratis para que vean que sí mandas apuestas.</div>
     <div id="winDropzone" style="border:2px dashed var(--border); border-radius:10px; padding:26px 16px; text-align:center; cursor:pointer; margin:14px 0;">
       <div style="font-size:26px; margin-bottom:6px;">📎</div>
@@ -5753,13 +5753,176 @@ function openApuestasCensuradasModal(){
     <input id="winFileInput" type="file" accept="image/*" style="display:none;">
     <div class="field"><label>¿A qué grupo va?</label>${winGroupPickerHTML('f-censGroups', ['Gratis 1','Gratis 2','Gratis 3'])}</div>
     <div class="modal-actions">
-      <button class="btn secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn secondary" onclick="openApuestasCensuradasModal()">Volver</button>
       <button class="btn" id="submitCensBtn">Tapar picks</button>
     </div>
   `);
   wireWinDropzone();
   document.getElementById('submitCensBtn').onclick = submitApuestasCensuradas;
 }
+// ---------- Apuestas censuradas AUTOMÁTICAS ----------
+// Toma las apuestas de HOY que ya registraste del grupo que elijas (con su foto), tapa los picks (la IA ubica dónde están y el panel
+// dibuja las barras encima), arma una o más imágenes en 4x5 y las deja listas para mandar al grupo gratis. Nunca sale una foto sin tapar:
+// si no se puede ubicar el pick de una foto, esa apuesta sale como tarjeta de texto con el pick oculto.
+const CENS_FUENTES = [
+  { key:'vipBets',  nombre:'VIP',    titulo:'APUESTAS VIP DE HOY' },
+  { key:'freeBets', nombre:'Gratis', titulo:'APUESTAS GRATIS DE HOY' },
+  { key:'liveBets', nombre:'Live',   titulo:'APUESTAS LIVE DE HOY' }
+];
+const censApuestasHoy = (key)=>{ const hoy = new Date(Date.now() - 5*3600e3).toISOString().slice(0,10); return (state[key]||[]).filter(b=>String(b.date||'').slice(0,10) === hoy); };
+const CENS_CAPTION = 'Así quedaron las apuestas de hoy en nuestro grupo privado 🔒 (los picks van tapados). ¿Quieres entrar y verlas completas? Escríbeme y te cuento cómo.';
+
+function openApuestasCensuradasModal(){
+  const filas = CENS_FUENTES.map((f, i)=>{
+    const l = censApuestasHoy(f.key); const conFoto = l.filter(b=>b.imageUrl).length;
+    return `<label style="display:flex; gap:10px; align-items:center; padding:11px 12px; border:1px solid var(--border); border-radius:12px; margin-bottom:8px; cursor:${l.length ? 'pointer' : 'not-allowed'}; opacity:${l.length ? 1 : .45};">
+      <input type="radio" name="f-censFuente" value="${f.key}" ${l.length ? '' : 'disabled'} ${(l.length && !document.querySelector('[name="f-censFuente"]:checked') && i === CENS_FUENTES.findIndex(x=>censApuestasHoy(x.key).length)) ? 'checked' : ''}>
+      <div><div style="font-weight:700;">Grupo ${f.nombre}</div><div style="font-size:12px; color:var(--muted);">${l.length ? `${l.length} apuesta${l.length>1?'s':''} de hoy · ${conFoto} con foto` : 'Sin apuestas registradas hoy'}</div></div>
+    </label>`;
+  }).join('');
+  openModal(`
+    <h3>Mandar apuestas censuradas</h3>
+    <div style="font-size:12.5px; color:var(--muted); margin-bottom:12px;">Elige de qué grupo tomo las apuestas de hoy. Tapo los picks y armo la imagen para mandarla al gratis. Solo salen las apuestas que ya están registradas en el panel.</div>
+    ${filas}
+    <div class="field" style="margin-top:12px;"><label>¿A qué grupo gratis va?</label>${winGroupPickerHTML('f-censGroups', ['Gratis 1','Gratis 2','Gratis 3'])}</div>
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn secondary" id="censManualBtn">Subir captura a mano</button>
+      <button class="btn" id="censArmarBtn">Armar imagen</button>
+    </div>
+  `);
+  document.getElementById('censManualBtn').onclick = openApuestasCensuradasManualModal;
+  document.getElementById('censArmarBtn').onclick = ()=>{
+    const sel = document.querySelector('[name="f-censFuente"]:checked');
+    if(!sel) return alert('Elige de qué grupo van las apuestas (los que tienen apuestas registradas hoy).');
+    const grupos = getCheckedWinGroups('f-censGroups');
+    if(!grupos.length) return alert('Marca a qué grupo gratis va.');
+    censArmarImagenes(CENS_FUENTES.find(f=>f.key === sel.value), grupos);
+  };
+}
+
+// Carga una imagen (URL del Blob) en un canvas de ancho máximo 900.
+async function censCargarFoto(url){
+  const r = await fetch(url, { mode:'cors' });
+  if(!r.ok) throw new Error('foto no disponible');
+  const bmp = await createImageBitmap(await r.blob());
+  const sc = Math.min(1, 900 / bmp.width);
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width*sc)); c.height = Math.max(1, Math.round(bmp.height*sc));
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c;
+}
+function censTarjetaTexto(b, titulo){
+  const W = 900, H = 520, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0,0,0,H); grad.addColorStop(0,'#1d1707'); grad.addColorStop(1,'#0b0904');
+  g.fillStyle = grad; g.fillRect(0,0,W,H);
+  g.strokeStyle = '#E2B84B'; g.lineWidth = 3; g.strokeRect(14,14,W-28,H-28);
+  g.textAlign = 'center'; g.fillStyle = '#E2B84B'; g.font = '700 34px Poppins, Inter, sans-serif'; g.fillText('🔒 ' + titulo.replace(' DE HOY',''), W/2, 90);
+  g.fillStyle = '#F8E7A8'; g.font = '600 40px Poppins, Inter, sans-serif';
+  const ev = String(b.event || '').trim() || 'Evento del día';
+  const lineas = []; ev.split(' ').reduce((acc, w)=>{ const t = acc ? acc + ' ' + w : w; if(g.measureText(t).width > W-110){ lineas.push(acc); return w; } return t; }, '') && 0;
+  let acc = ''; String(ev).split(' ').forEach(w=>{ const t = acc ? acc + ' ' + w : w; if(g.measureText(t).width > W-110 && acc){ lineas.push(acc); acc = w; } else acc = t; }); if(acc) lineas.push(acc);
+  lineas.slice(0,3).forEach((l, i)=>g.fillText(l, W/2, 190 + i*52));
+  g.fillStyle = '#E2B84B'; g.font = '700 48px Poppins, Inter, sans-serif';
+  g.fillText('PICK: 🔒 ██████████', W/2, 380);
+  if(Number(b.odds) > 0){ g.fillStyle = '#d8cba3'; g.font = '600 38px Poppins, Inter, sans-serif'; g.fillText('Cuota ' + Number(b.odds).toFixed(2), W/2, 450); }
+  return c;
+}
+// Devuelve { canvas, textoFallback } con TODOS los picks tapados.
+async function censTarjeta(b, titulo){
+  if(b.imageUrl){
+    try{
+      const foto = await censCargarFoto(b.imageUrl);
+      const sc = Math.min(1, 1000 / Math.max(foto.width, foto.height));
+      const peq = document.createElement('canvas'); peq.width = Math.round(foto.width*sc); peq.height = Math.round(foto.height*sc);
+      peq.getContext('2d').drawImage(foto, 0, 0, peq.width, peq.height);
+      const r = await fetch('/api/win-redactar', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ modo:'censurar_apuesta', imagen:{ base64: peq.toDataURL('image/jpeg', 0.82).split(',')[1], mediaType:'image/jpeg' } }) });
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok || !Array.isArray(d.cajas) || !d.cajas.length) throw new Error(d.error || 'no ubiqué el pick');
+      const g = foto.getContext('2d');
+      d.cajas.forEach(cj=>{
+        const padX = foto.width*0.012, padY = foto.height*0.008;
+        const x = Math.max(0, cj.x*foto.width - padX), y = Math.max(0, cj.y*foto.height - padY);
+        const w = Math.min(foto.width - x, cj.w*foto.width + padX*2), h = Math.min(foto.height - y, cj.h*foto.height + padY*2);
+        g.fillStyle = '#0b0904'; g.fillRect(x, y, w, h);
+        g.strokeStyle = '#E2B84B'; g.lineWidth = Math.max(1.5, foto.width/500); g.strokeRect(x+0.5, y+0.5, w-1, h-1);
+        g.fillStyle = '#E2B84B'; g.font = '700 ' + Math.max(12, Math.min(h*0.6, 34)) + 'px Poppins, Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('🔒', x + w/2, y + h/2 + 1); g.textBaseline = 'alphabetic';
+      });
+      return { canvas: foto, fallback: false };
+    }catch(e){ console.error('Censura de foto:', e); }
+  }
+  return { canvas: censTarjetaTexto(b, titulo), fallback: !!b.imageUrl };
+}
+// Arma las imágenes 4x5 (1080x1350): hasta 6 tarjetas por imagen.
+function censCollage(titulo, tarjetas, parte, partes){
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const bg = g.createRadialGradient(W/2, H*0.35, 80, W/2, H*0.5, H*0.8); bg.addColorStop(0,'#2a2008'); bg.addColorStop(1,'#070604');
+  g.fillStyle = bg; g.fillRect(0,0,W,H);
+  g.strokeStyle = 'rgba(226,184,75,.55)'; g.lineWidth = 2; g.strokeRect(28,28,W-56,H-56);
+  g.textAlign = 'center'; g.fillStyle = '#F8E7A8'; g.font = '800 54px Poppins, Inter, sans-serif';
+  g.fillText(titulo + (partes > 1 ? ' (' + parte + '/' + partes + ')' : ''), W/2, 112);
+  g.fillStyle = '#E2B84B'; g.font = '600 26px Poppins, Inter, sans-serif'; g.fillText('PAYWIN · LOS PICKS ESTÁN TAPADOS 🔒', W/2, 156);
+  const n = tarjetas.length, cols = n <= 1 ? 1 : (n <= 4 ? 2 : 3), rows = Math.ceil(n/cols);
+  const x0 = 56, y0 = 190, aw = W - 112, ah = H - 190 - 120, gap = 18;
+  const cw = (aw - gap*(cols-1)) / cols, ch = (ah - gap*(rows-1)) / rows;
+  tarjetas.forEach((t, i)=>{
+    const col = i % cols, row = Math.floor(i/cols), cx = x0 + col*(cw+gap), cy = y0 + row*(ch+gap);
+    g.fillStyle = '#0b0904'; g.fillRect(cx, cy, cw, ch);
+    const sc = Math.min(cw / t.width, ch / t.height), w = t.width*sc, h = t.height*sc;
+    g.drawImage(t, cx + (cw-w)/2, cy + (ch-h)/2, w, h);
+    g.strokeStyle = 'rgba(226,184,75,.5)'; g.lineWidth = 1.5; g.strokeRect(cx, cy, cw, ch);
+  });
+  g.fillStyle = '#d8cba3'; g.font = '600 30px Poppins, Inter, sans-serif'; g.textAlign = 'center';
+  g.fillText('Los picks completos están en el grupo VIP 🏆', W/2, H - 64);
+  return c;
+}
+
+async function censArmarImagenes(fuente, grupos){
+  const apuestas = censApuestasHoy(fuente.key);
+  if(!apuestas.length) return alert('No hay apuestas registradas hoy en ese grupo.');
+  let hechas = 0;
+  const progreso = ()=>openModal(`<h3>Tapando los picks…</h3><div style="font-size:13px; color:var(--muted); margin:10px 0 16px;">${hechas} de ${apuestas.length} listas. No cierres esta pantalla.</div><div style="height:8px; border-radius:99px; background:var(--surface-2); overflow:hidden;"><div style="height:100%; width:${Math.round(hechas/apuestas.length*100)}%; background:linear-gradient(90deg,#B5832A,#F8E7A8);"></div></div>`);
+  progreso();
+  const tarjetas = new Array(apuestas.length); let avisos = 0, idx = 0;
+  const obrero = async ()=>{ while(idx < apuestas.length){ const i = idx++; try{ const r = await censTarjeta(apuestas[i], fuente.titulo); tarjetas[i] = r.canvas; if(r.fallback) avisos++; }catch(e){ tarjetas[i] = censTarjetaTexto(apuestas[i], fuente.titulo); avisos++; } hechas++; progreso(); } };
+  await Promise.all([obrero(), obrero(), obrero()]);
+  const POR_IMAGEN = 6, partes = Math.ceil(tarjetas.length / POR_IMAGEN);
+  const imagenes = Array.from({ length: partes }, (_, i)=>censCollage(fuente.titulo, tarjetas.slice(i*POR_IMAGEN, (i+1)*POR_IMAGEN), i+1, partes));
+  censMostrarResultado(fuente, grupos, imagenes, avisos);
+}
+function censMostrarResultado(fuente, grupos, imagenes, avisos){
+  openModal(`
+    <h3>${imagenes.length > 1 ? 'Así quedaron las imágenes' : 'Así quedó la imagen'}</h3>
+    ${avisos ? `<div style="font-size:12.5px; color:#ffcf7a; margin-bottom:10px;">⚠️ ${avisos} apuesta${avisos>1?'s':''} no se pudo tapar sobre su foto (no cargó o no ubiqué el pick): salió${avisos>1?'ron':''} como tarjeta con el pick oculto.</div>` : ''}
+    <div style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">Revisa que ningún pick se vea. Si falta tapar algo, toca «Ajustar a mano».</div>
+    <div style="display:flex; flex-direction:column; gap:16px; max-height:62vh; overflow-y:auto;">
+      ${imagenes.map((c, i)=>`<div>
+        <img src="${c.toDataURL('image/jpeg', 0.8)}" style="width:100%; border-radius:10px; border:1px solid var(--border);">
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <button class="btn secondary" style="flex:1;" data-cens-ajustar="${i}">Ajustar a mano</button>
+          <button class="btn" style="flex:1;" data-cens-mandar="${i}">Mandar${imagenes.length>1 ? ' parte ' + (i+1) : ''}</button>
+        </div></div>`).join('')}
+    </div>
+    <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Cerrar</button></div>
+  `);
+  const mandar = (canvas)=>{
+    const comp = canvasToCompressed(canvas), thumb = canvasToThumbnail(canvas);
+    openWinCaptionConfirm('contenido', grupos, CENS_CAPTION, thumb || comp.previewUrl, { base64: comp.base64, mediaType: comp.mediaType },
+      { kind: 'contenido', destino: grupos.join(', '), code: 'Es una imagen con las apuestas de hoy del grupo privado (' + fuente.nombre + '), con los picks tapados, para mostrar en el grupo gratis que sí mandamos apuestas. No reveles ni inventes picks, cuotas ni equipos; solo invita a entrar al grupo privado.' },
+      ()=>censMostrarResultado(fuente, grupos, imagenes, avisos));
+  };
+  document.querySelectorAll('[data-cens-mandar]').forEach(b=>b.onclick = ()=>mandar(imagenes[Number(b.dataset.censMandar)]));
+  document.querySelectorAll('[data-cens-ajustar]').forEach(b=>b.onclick = async ()=>{
+    const i = Number(b.dataset.censAjustar);
+    const blob = await new Promise(ok=>imagenes[i].toBlob(ok, 'image/jpeg', 0.9));
+    const editado = await winCensorEditor(blob, 'Tapa lo que falte');
+    if(editado) imagenes[i] = editado;
+    censMostrarResultado(fuente, grupos, imagenes, avisos);
+  });
+}
+
 async function submitApuestasCensuradas(){
   const grupos = getCheckedWinGroups('f-censGroups');
   if(!grupos.length){ alert('Marca a qué grupo va.'); return; }
@@ -5767,7 +5930,7 @@ async function submitApuestasCensuradas(){
   const file = winPendingFile;
   const hacer = async ()=>{
     const canvas = await winCensorEditor(file, 'Tapa los picks de las apuestas');
-    if(!canvas){ openApuestasCensuradasModal(); return; }
+    if(!canvas){ openApuestasCensuradasManualModal(); return; }
     const compressed = canvasToCompressed(canvas);
     const thumb = canvasToThumbnail(canvas);
     openWinCaptionConfirm('contenido', grupos, 'Así quedaron las apuestas de hoy en nuestro grupo privado 🔒 (los picks van tapados). ¿Quieres entrar y verlas completas? Escríbeme y te cuento cómo.', thumb || compressed.previewUrl, { base64: compressed.base64, mediaType: compressed.mediaType }, { kind: 'contenido', destino: grupos.join(', '), code: 'Es una captura de las apuestas que el dueño mandó al grupo privado (VIP), con los picks tapados a mano, para mostrar en el grupo gratis que sí manda apuestas. No reveles ni inventes picks, cuotas ni equipos; solo invita a entrar al grupo privado.' }, hacer);
@@ -9751,7 +9914,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '2 dic, 11:05';
+const PANEL_VERSION = '2 dic, 11:50';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){

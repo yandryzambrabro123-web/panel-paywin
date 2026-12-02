@@ -823,6 +823,27 @@ module.exports = async function handler(req, res) {
 
   const body = req.body || {};
 
+  // Apuestas censuradas: devuelve DÓNDE están (en la captura de una apuesta) las selecciones/picks que hay que tapar.
+  // El panel dibuja las barras encima, con coordenadas exactas; aquí solo se localizan. Nunca devuelve nada que no sean cajas.
+  if (body.modo === 'censurar_apuesta') {
+    try {
+      const img = body.imagen && body.imagen.base64 ? body.imagen : null;
+      if (!img) { res.status(400).json({ error: 'Falta la imagen.' }); return; }
+      const system = `Recibes la captura de UNA apuesta de una casa de apuestas (Mas1x2 u otra), simple o combinada. Tu único trabajo es decir DÓNDE están los textos que REVELAN el pick: la selección o resultado apostado de cada partido (ejemplos: "Gana Local", "Empate", "Más de 2.5 goles", "Ambos equipos anotan", "Doble oportunidad 1X", hándicap, jugador que anota, número de córners o tarjetas). Si hay varias selecciones (combinada), una caja por cada una.
+NO incluyas: nombres de equipos, liga, fecha/hora, logo de la casa, la cuota ni el monto. Solo el texto de la selección apostada.
+Cada caja debe quedar AJUSTADA a esa línea de texto, con un poquito de margen, y en coordenadas normalizadas de 0 a 1 respecto a la imagen COMPLETA: x e y son la esquina superior izquierda; w y h son ancho y alto.
+Responde SOLO con JSON dentro de <json></json>, sin comentarios: {"cajas":[{"x":0.12,"y":0.40,"w":0.50,"h":0.05}]}. Si no hay ninguna selección visible, {"cajas":[]}.`;
+      const ia = await llamarPay(apiKey, { model: 'claude-sonnet-5', max_tokens: 800, system, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: img.mediaType || 'image/jpeg', data: img.base64 } }, { type: 'text', text: 'Ubica los picks de esta apuesta.' }] }] }, 30000);
+      if (!ia.ok) { res.status(502).json({ error: `No pude leer la captura (IA ${ia.status}).` }); return; }
+      const t = ia.texto; const tag = t.match(/<json>([\s\S]*?)<\/json>/i);
+      let o = null; try { o = JSON.parse((tag ? tag[1] : t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)).trim()); } catch (e) { o = null; }
+      if (!o || !Array.isArray(o.cajas)) { res.status(502).json({ error: 'No entendí la respuesta de la IA.' }); return; }
+      const n = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+      const cajas = o.cajas.map((c) => ({ x: n(c.x), y: n(c.y), w: n(c.w), h: n(c.h) })).filter((c) => c.w > 0.02 && c.h > 0.005).slice(0, 20);
+      res.status(200).json({ cajas });
+    } catch (e) { console.error('Censurar apuesta:', e); res.status(500).json({ error: 'No pude analizar la captura.' }); }
+    return;
+  }
   if (body.modo === 'pay_aprender') {
     try { await modoPayAprender(apiKey, body, res); }
     catch (e) { console.error('Pay aprender:', e); res.status(500).json({ error: 'No pude leer la captura.' }); }
