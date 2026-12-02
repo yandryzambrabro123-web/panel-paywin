@@ -1279,8 +1279,12 @@ async function cacheBorrar(){
 
 async function fetchSheetKey(key){
   try{
-    const res = await fetch(`${SHEETS_API_URL}?sheet=${SHEET_NAMES[key]}`);
-    const json = await res.json();
+    let json;
+    for(let intento = 0; intento < 2; intento++){
+      const ctl = new AbortController(), t = setTimeout(()=>ctl.abort(), 20000);
+      try{ const res = await fetch(`${SHEETS_API_URL}?sheet=${SHEET_NAMES[key]}`, { signal: ctl.signal }); json = await res.json(); clearTimeout(t); break; }
+      catch(err){ clearTimeout(t); if(intento === 1) throw err; }
+    }
     state[key] = filtrarCorte(key, (json.data || []).map(row => coerceRow(key, row)));
     cacheGuardar(key);
   }catch(e){
@@ -1303,10 +1307,11 @@ async function loadAll(){
 
   // 1) Si ya se había abierto antes en este aparato, se muestra YA lo último guardado (se actualiza detrás).
   const cache = await cacheLeer(necesarias);
-  const hayCache = !!cache && necesarias.every(k => Array.isArray(cache[k]));
+  const clavesNucleo = state.view === 'win' ? ['winOutbox','winTemplates'] : ['vips','freeBets','vipBets','liveBets','gifts','stakes'];
+  const hayCache = !!cache && clavesNucleo.every(k => Array.isArray(cache[k]));
   if(hayCache){
     state.desdeCache = {};
-    necesarias.forEach(k => { state[k] = cache[k]; state.desdeCache[k] = true; });
+    necesarias.forEach(k => { if(Array.isArray(cache[k])){ state[k] = cache[k]; state.desdeCache[k] = true; } });
     Object.keys(SHEET_NAMES).forEach(k => { if(!Array.isArray(state[k])) state[k] = []; });
     state.loaded = true;
     render();
@@ -1329,7 +1334,18 @@ async function loadAll(){
   }
 
   if(!hayCache) main.innerHTML = '<div class="loading">Conectando con tu hoja de Google Sheets...</div>';
-  await Promise.all(Object.keys(SHEET_NAMES).map(fetchSheetKey));
+  // Primero las hojas del Inicio (pocas = salen rápido) y se pinta YA; las demás se traen detrás sin que esperes.
+  const nucleo = ['vips','freeBets','vipBets','liveBets','gifts','stakes'];
+  const resto = Object.keys(SHEET_NAMES).filter(k => !nucleo.includes(k));
+  await Promise.all(nucleo.map(fetchSheetKey));
+  if(!hayCache && state.view === 'dashboard'){
+    state.loaded = true; render(); animateCounts(document.getElementById('main'));
+    await Promise.all(resto.map(fetchSheetKey));
+    await migrateStakeSales();
+    if(!hayModal()) render();
+    return;
+  }
+  await Promise.all(resto.map(fetchSheetKey));
   await migrateStakeSales();
   state.loaded = true;
   repintar();
@@ -9664,7 +9680,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '2 dic, 07:30';
+const PANEL_VERSION = '2 dic, 07:50';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
