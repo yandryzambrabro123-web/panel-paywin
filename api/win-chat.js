@@ -8,6 +8,16 @@ const { anotarGasto } = require('./_gasto');
 // La API key vive SOLO aquí, como variable de entorno en Vercel (ANTHROPIC_API_KEY) --
 // nunca se expone en el index.html ni llega al navegador.
 
+// Fecha y hora reales de Ecuador (UTC-5, sin horario de verano). Sin esto Win no sabe la hora y se la inventa.
+function ahoraEcuador(){
+  const d = new Date(Date.now() - 5 * 3600e3);
+  const fecha = d.toISOString().slice(0, 10);
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mm = String(d.getUTCMinutes()).padStart(2, '0');
+  const dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  return `Ahora mismo en Ecuador es ${dias[d.getUTCDay()]} ${fecha}, ${hh}:${mm} (formato 24 h, hora de Ecuador). Si te preguntan la hora o la fecha, responde con ESTE dato exacto y nunca inventes otra.`;
+}
+
 function buildSystemPrompt(memoryLines, templateNames){
   const memoryBlock = (memoryLines && memoryLines.length)
     ? `\n\nEsto es lo que ya sabes del jefe de conversaciones anteriores (úsalo con naturalidad, sin repetirlo como lista ni decir "según lo que me contaste"):\n${memoryLines.map(l => `- ${l}`).join('\n')}`
@@ -49,7 +59,7 @@ MUY IMPORTANTE sobre las herramientas de acción (abrir_formulario_apuesta, abri
 
 Sobre guardar_recuerdo: úsala con más soltura que las demás -- cada vez que te diga algo sobre sí mismo, su negocio, su gente, sus procesos o sus preferencias que tenga sentido recordar en el futuro (ej: "mi colaborador se llama Ayrton", "los lunes reviso comisiones", "no me gusta que me manden la ganada sin el pick"), guárdalo, aunque también sigas conversando normal en el mismo turno. No guardes datos triviales de un solo momento (la hora actual, el clima, algo que claramente ya no aplicará mañana).${memoryBlock}${templatesBlock}
 
-Hoy es ${new Date().toISOString().slice(0,10)} (zona horaria de Ecuador).`;
+${ahoraEcuador()}`;
 }
 
 const TOOLS = [
