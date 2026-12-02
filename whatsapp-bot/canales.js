@@ -227,7 +227,7 @@ function reporteVaciar(clave, r) {
   const nom = clave === 'stake' ? 'stake de pago' : 'regalito';
   let t = `🧹 <b>Canal de ${nom} vaciado</b>\nMiembros sacados: ${r.sacados}${r.fallos ? ` (no pude sacar a ${r.fallos})` : ''}\n`;
   if (!r.noBorrados) t += `Contenido: borrado todo (mensajes 1 a ${r.ultimo}).`;
-  else t += `✅ Lo reciente ya se borró.\n⚠️ Quedaron ${r.noBorrados} mensajes de MÁS DE 48 HORAS: Telegram no deja que un bot los borre.\nBórralos tú a mano: abre el canal, toca un mensaje, selecciona todos (en Telegram Web: clic en el primero y Mayús + clic en el último) y elimina.\n\nSi no se borra NI lo reciente, revisa que el bot sea administrador del canal con el permiso <b>"Eliminar mensajes"</b>. Motivo: ${H.esc(r.motivo || 'desconocido')}`;
+  else t += `✅ Lo reciente ya se borró.\n\n⏰ YA PASARON LAS 48 HORAS de ${r.noBorrados} mensajes: tienes que borrarlos manualmente (Telegram no deja que el bot los borre).\nAbre el canal, toca un mensaje, selecciona todos (en Telegram Web: clic en el primero y Mayús + clic en el último) y elimina.\n\nSi no se borra NI lo reciente, revisa que el bot sea administrador del canal con el permiso <b>"Eliminar mensajes"</b>. Motivo: ${H.esc(r.motivo || 'desconocido')}`;
   return t;
 }
 
