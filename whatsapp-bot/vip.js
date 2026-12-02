@@ -243,6 +243,88 @@ function textoReporte(r) {
   return t.slice(0, 3900);
 }
 
+// ---------- Mover a los ACTIVOS a un grupo VIP nuevo (Telegram) ----------
+// Telegram no deja que un bot meta gente a un grupo: cada persona entra sola con su link personal (un solo uso, 7 días).
+// Flujo: el jefe crea el grupo nuevo, agrega al bot como administrador y escribe /vipgrupo ahí. Luego, desde el panel,
+// el bot le pone foto y descripción, y le manda a cada ACTIVO su link por DM (si abrió el bot). A los demás los deja en el
+// reporte con un enlace de WhatsApp ya escrito. Al entrar con su link se guarda su id de Telegram (así después sí se puede sacar).
+const DESC_GRUPO_VIP = '🏆 Grupo VIP PayWin\nAquí recibes las apuestas VIP del día 🎯\nApuesta con responsabilidad y solo lo que puedas permitirte perder ⚠️\nRenovaciones y dudas: atención al cliente de PayWin 💬';
+const mensajeGrupoNuevo = (v, link) => {
+  const primero = String((v && v.name) || '').split(' ')[0] || '';
+  return `Hola${primero ? ' ' + primero : ''} 👋🔥\n\n🚨 ¡Estrenamos grupo VIP en Telegram! 🏆\n\n📲 Entra aquí con tu link personal 👇\n${link}\n\n🔐 El link es solo tuyo y sirve una vez, no lo compartas.\n⏳ Entra pronto: el grupo anterior se va a cerrar 🚪\n\n¡Nos vemos adentro! 🎯💰🍀`;
+};
+const esActivo = (v, hoy) => { const d = diasRestantes(v, hoy); return esVigente(v) && !removido(v) && d !== null && d >= 0 && String(v.status || 'active') !== 'inactive'; };
+
+async function infoGrupoVip() {
+  const cfg = (await H.leerHoja(HOJA_CONFIG))[0];
+  if (!cfg || !cfg.chatId) throw new Error('Falta decirle al bot cuál es el grupo VIP: escribe /vipgrupo dentro del grupo nuevo de Telegram.');
+  const chat = await H.tg('getChat', { chat_id: cfg.chatId });
+  let miembros = null; try { miembros = await H.tg('getChatMemberCount', { chat_id: cfg.chatId }); } catch (e) { /* no crítico */ }
+  const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+  const activos = (await H.leerHoja(HOJA_VIPS)).filter((v) => esActivo(v, hoy)).length;
+  return { titulo: chat.title || '', miembros, activos };
+}
+
+async function prepararGrupoVip(chatId) {
+  const out = { foto: false, descripcion: false };
+  try { await H.tg('setChatDescription', { chat_id: chatId, description: DESC_GRUPO_VIP.slice(0, 255) }); out.descripcion = true; } catch (e) { console.error('Descripción del grupo VIP:', e.message); }
+  try {
+    const fd = new FormData();
+    fd.append('chat_id', String(chatId));
+    fd.append('photo', new Blob([fs.readFileSync(path.join(__dirname, 'assets', 'vip-grupo.jpg'))], { type: 'image/jpeg' }), 'vip-grupo.jpg');
+    const r = await fetch(`https://api.telegram.org/bot${H.TG_TOKEN()}/setChatPhoto`, { method: 'POST', body: fd });
+    const j = await r.json().catch(() => ({}));
+    out.foto = !!j.ok; if (!j.ok) console.error('Foto del grupo VIP:', j.description || r.status);
+  } catch (e) { console.error('Foto del grupo VIP:', e.message); }
+  return out;
+}
+
+async function moverActivos() {
+  const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+  const out = { enviados: [], porWhatsapp: [], fallos: [], total: 0, prep: null };
+  const cfg = (await H.leerHoja(HOJA_CONFIG))[0];
+  if (!cfg || !cfg.chatId) throw new Error('Falta decirle al bot cuál es el grupo VIP: escribe /vipgrupo dentro del grupo nuevo.');
+  out.prep = await prepararGrupoVip(cfg.chatId);
+  const wa = require('./canales').waLink;
+  const lista = (await H.leerHoja(HOJA_VIPS)).filter((v) => esActivo(v, hoy));
+  out.total = lista.length;
+  for (const v of lista) {
+    const nombre = v.name || 'Sin nombre';
+    let link = '';
+    try {
+      link = (await H.tg('createChatInviteLink', { chat_id: cfg.chatId, member_limit: 1, expire_date: Math.floor(Date.now() / 1000) + 7 * 86400, name: 'vip:' + (v.registroId || v.id) })).invite_link;
+    } catch (e) { out.fallos.push({ nombre, motivo: 'No pude crear su link: ' + String(e.message).slice(0, 80) }); await pausa(500); continue; }
+    const tid = String(v.telegramId || '').replace(/\D/g, '');
+    let llego = false;
+    if (tid) { try { await H.tg('sendMessage', { chat_id: Number(tid), disable_web_page_preview: true, text: mensajeGrupoNuevo(v, link) }); llego = true; } catch (e) { /* no abrió el bot */ } }
+    if (llego) out.enviados.push(nombre);
+    else {
+      const base = wa(v.contact);
+      out.porWhatsapp.push({ nombre, contacto: v.contact || '', wa: base ? base + '?text=' + encodeURIComponent(`Hola ${String(v.name || '').split(' ')[0]} 👋 Este es tu link personal para el nuevo grupo VIP de PayWin 🏆 (sirve una sola vez): ${link}`) : '', link });
+    }
+    await pausa(700);
+  }
+  return out;
+}
+
+function textoReporteMover(r) {
+  let t = `🚀 Grupo VIP nuevo — listo\n\n📸 Foto del grupo: ${r.prep && r.prep.foto ? '✅' : '⚠️ no pude (¿el bot es admin con permiso de cambiar info?)'}\n📝 Descripción: ${r.prep && r.prep.descripcion ? '✅' : '⚠️ no pude'}\n\n📩 Link enviado por Telegram: ${r.enviados.length} de ${r.total}`;
+  if (r.enviados.length) t += '\n' + r.enviados.slice(0, 30).map((n) => '• ' + n).join('\n');
+  if (r.porWhatsapp.length) t += `\n\n💬 Estos nunca abrieron el bot, así que no pude escribirles. Toca el enlace y se abre su WhatsApp con el mensaje ya escrito:\n` + r.porWhatsapp.slice(0, 30).map((x) => `• ${x.nombre}${x.contacto ? ' · ' + x.contacto : ''}\n  ${x.wa || x.link}`).join('\n');
+  if (r.fallos.length) t += `\n\n❌ Fallaron:\n` + r.fallos.slice(0, 15).map((x) => `• ${x.nombre}: ${x.motivo}`).join('\n');
+  t += '\n\nLos links sirven una sola vez y vencen en 7 días. Cuando todos hayan entrado, deja tu mensaje en el grupo viejo y ciérralo.';
+  return t;
+}
+// Telegram acepta máximo 4096 caracteres por mensaje: se parte el reporte por bloques.
+function enTrozos(t, max = 3800) {
+  const out = []; let cur = '';
+  for (const b of String(t).split('\n\n')) {
+    if ((cur + '\n\n' + b).length > max && cur) { out.push(cur); cur = b; } else cur = cur ? cur + '\n\n' + b : b;
+  }
+  if (cur) out.push(cur);
+  return out.flatMap((x) => x.length > 4000 ? x.match(/[\s\S]{1,3900}/g) : [x]);
+}
+
 // ---------- Registro público ----------
 
 const EJEMPLO = require('./ejemplo-captura');
@@ -452,6 +534,27 @@ function montar(app, stakes, extra) {
       console.error('Sacar inactivos:', e);
       await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: '❌ No pude sacar a los inactivos: ' + e.message }).catch(() => {});
     } finally { corriendo = false; }
+  });
+
+  // Panel: ¿cuál es el grupo VIP que tiene el bot ahora? (para confirmar que ya es el NUEVO antes de mandar links)
+  app.get('/vip/grupo-info', requireApiKey, async (req, res) => {
+    try { res.json({ ok: true, ...(await infoGrupoVip()) }); }
+    catch (e) { res.status(400).json({ error: e.message }); }
+  });
+  // Panel: "Mover activos al grupo nuevo". En segundo plano; el reporte llega por Telegram.
+  let moviendo = false;
+  app.post('/vip/mover-activos', requireApiKey, async (req, res) => {
+    if (moviendo) return res.status(409).json({ error: 'Ya se está haciendo. Espera el reporte por Telegram.' });
+    if (!H.TG_TOKEN()) return res.status(400).json({ error: 'Falta TELEGRAM_BOT_TOKEN en el bot.' });
+    moviendo = true;
+    res.json({ ok: true, enSegundoPlano: true });
+    try {
+      const r = await moverActivos();
+      for (const parte of enTrozos(textoReporteMover(r))) await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), disable_web_page_preview: true, text: parte }).catch((e) => console.error('Reporte mover activos:', e.message));
+    } catch (e) {
+      console.error('Mover activos:', e);
+      await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: '❌ No pude mover a los activos: ' + e.message }).catch(() => {});
+    } finally { moviendo = false; }
   });
 
   // Escucha de Telegram: /vipgrupo, /start vip_<id> y entradas al grupo con un link personal
@@ -760,4 +863,4 @@ function montar(app, stakes, extra) {
   setTimeout(() => { procesarVencidos().catch(() => {}); }, 90 * 1000);
 }
 
-module.exports = { montar, enviarAlGrupoVip, VIP_WHATSAPP_JID, diasRestantes, procesarVencidos, sacarVencidos, desactivarMiembro };
+module.exports = { montar, enviarAlGrupoVip, VIP_WHATSAPP_JID, diasRestantes, procesarVencidos, sacarVencidos, desactivarMiembro, moverActivos, infoGrupoVip, textoReporteMover };

@@ -86,6 +86,22 @@ module.exports = async function handler(req, res) {
       return;
     }
 
+    if (modo === 'vip_mover_info') {
+      const botRes = await fetch(`${base}/vip/grupo-info`, { headers: { 'x-api-key': botKey } });
+      const data = await botRes.json().catch(() => ({}));
+      if (!botRes.ok) { res.status(502).json({ error: data.error || 'El bot no pudo leer el grupo VIP.' }); return; }
+      res.status(200).json(data);
+      return;
+    }
+
+    if (modo === 'vip_mover_activos') {
+      const botRes = await fetch(`${base}/vip/mover-activos`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': botKey }, body: '{}' });
+      const data = await botRes.json().catch(() => ({}));
+      if (!botRes.ok) { res.status(502).json({ error: data.error || 'El bot no pudo empezar.' }); return; }
+      res.status(200).json(data);
+      return;
+    }
+
     if (modo === 'vip_sacar_inactivos') {
       const botRes = await fetch(`${base}/vip/sacar-inactivos`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': botKey }, body: '{}' });
       const data = await botRes.json().catch(() => ({}));
