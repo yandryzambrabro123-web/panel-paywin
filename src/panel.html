@@ -5747,6 +5747,8 @@ const CENS_TIPOS = {
   stake:    { nombre:'Stake de pago',   titulo:'STAKE PAYWIN',            etiqueta:'STAKE',   pie:'Únete y recibe el STAKE completo', caption:'💎 Este fue el STAKE que mandamos hoy al grupo de pago (los picks van tapados). ¿Lo quieres? Escríbeme y te cuento cómo.' }
 };
 let censArchivos = [];   // File[] subidos
+const CENS_FUENTES = [ { key:'gifts', nombre:'Regalito', tipo:'regalito' }, { key:'vipBets', nombre:'VIP', tipo:'vip' }, { key:'freeBets', nombre:'Gratis', tipo:'vip' }, { key:'liveBets', nombre:'Live', tipo:'vip' } ];
+const censHoy = (key)=>{ const hoy = new Date(Date.now() - 5*3600e3).toISOString().slice(0,10); return (state[key]||[]).filter(b=>String(b.date||'').slice(0,10) === hoy && b.imageUrl); };
 let censTipo = 'regalito';
 
 function openApuestasCensuradasModal(){
@@ -5761,6 +5763,9 @@ function openApuestasCensuradasModal(){
     </div>
     <input id="censFileInput" type="file" accept="image/*" multiple style="display:none;">
     <div id="censLista" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;"></div>
+    <div class="field"><label>O toma las de hoy que ya registraste en el panel (con foto)</label>
+      ${CENS_FUENTES.map(f=>{ const n = censHoy(f.key).length; return `<label style="display:flex; gap:10px; align-items:center; padding:6px 0; opacity:${n?1:.45};"><input type="checkbox" name="f-censFuente" value="${f.key}" ${n?'':'disabled'}> <span>${f.nombre} <span style="color:var(--muted); font-size:12px;">· ${n ? n + ' de hoy' : 'ninguna hoy'}</span></span></label>`; }).join('')}
+    </div>
     <div class="field"><label>¿A qué grupo gratis va?</label>${winGroupPickerHTML('f-censGroups', ['Gratis 1','Gratis 2','Gratis 3'])}</div>
     <div class="modal-actions">
       <button class="btn secondary" onclick="closeModal()">Cancelar</button>
@@ -5784,12 +5789,19 @@ function openApuestasCensuradasModal(){
   const obs = new MutationObserver(()=>{ if(!document.getElementById('censDrop')){ document.removeEventListener('paste', onPaste); obs.disconnect(); } });
   obs.observe(document.body, { childList:true, subtree:true });
   pintar();
-  document.getElementById('censArmarBtn').onclick = ()=>{
-    if(!censArchivos.length) return alert('Sube al menos una captura.');
+  document.getElementById('censArmarBtn').onclick = async ()=>{
+    const fuentes = [...document.querySelectorAll('[name="f-censFuente"]:checked')].map(c=>c.value);
+    if(!censArchivos.length && !fuentes.length) return alert('Sube al menos una captura o marca de dónde tomar las de hoy.');
     const grupos = getCheckedWinGroups('f-censGroups');
     if(!grupos.length) return alert('Marca a qué grupo gratis va.');
     censTipo = document.querySelector('[name="f-censTipo"]:checked')?.value || 'regalito';
-    censArmarImagenes(CENS_TIPOS[censTipo], grupos);
+    const btn = document.getElementById('censArmarBtn'); btn.disabled = true; btn.textContent = 'Cargando fotos…';
+    let fallidas = 0;
+    const extra = [];
+    for(const k of fuentes){ for(const b of censHoy(k)){ try{ const r = await fetch(b.imageUrl, { mode:'cors' }); if(!r.ok) throw 0; const bl = await r.blob(); extra.push(new File([bl], 'reg-' + (b.id||extra.length) + '.jpg', { type: bl.type || 'image/jpeg' })); }catch(e){ fallidas++; } } }
+    if(fallidas) alert(fallidas + ' foto' + (fallidas>1?'s':'') + ' registrada' + (fallidas>1?'s':'') + ' no cargó y se deja fuera. Si la necesitas, súbela como captura.');
+    if(!censArchivos.length && !extra.length){ btn.disabled = false; btn.textContent = 'Armar imagen'; return; }
+    censArmarImagenes(CENS_TIPOS[censTipo], grupos, [...censArchivos, ...extra]);
   };
 }
 
@@ -5859,8 +5871,8 @@ function censCollage(tipo, lista, numIni, parte, partes){
   return c;
 }
 
-async function censArmarImagenes(tipo, grupos){
-  const archivos = censArchivos.slice(); let hechas = 0;
+async function censArmarImagenes(tipo, grupos, lista){
+  const archivos = (lista || censArchivos).slice(); let hechas = 0;
   const progreso = ()=>openModal(`<h3>Difuminando las apuestas…</h3><div style="font-size:13px; color:var(--muted); margin:10px 0 16px;">${hechas} de ${archivos.length} listas. No cierres esta pantalla.</div><div style="height:8px; border-radius:99px; background:var(--surface-2); overflow:hidden;"><div style="height:100%; width:${Math.round(hechas/archivos.length*100)}%; background:linear-gradient(90deg,#B5832A,#F8E7A8);"></div></div>`);
   progreso();
   const res = new Array(archivos.length); let idx = 0;
@@ -9887,7 +9899,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '3 dic, 07:40';
+const PANEL_VERSION = '3 dic, 11:55';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
