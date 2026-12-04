@@ -8135,13 +8135,15 @@ function openWinMensajeForm(){
   openModal(`
     <h3>Mensaje a la comunidad</h3>
     <div style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">Cuéntame qué quieres decirles, con tus palabras. Win lo redacta (sin links ni números) y tú lo revisas antes de mandarlo.</div>
-    <div class="field"><label>¿Qué quieres comunicar?</label><textarea id="f-winMensaje" rows="4" placeholder="Ej: hoy no hay stake por mantenimiento, mañana volvemos con todo"></textarea></div>
+    <div class="field"><label>¿Qué quieres comunicar?</label><textarea id="f-winMensaje" rows="4" placeholder="Ej: hoy no hay stake por mantenimiento, mañana volvemos con todo"></textarea>
+      <button class="btn secondary" type="button" id="winMensajeMicBtn" style="width:100%; margin-top:8px;">🎤 Hablar (toca para grabar, toca otra vez para terminar)</button></div>
     <div class="field"><label>¿A qué comunidades?</label>${winGroupPickerHTML('f-winMensajeGroups', ['Gratis 1','Gratis 2','Gratis 3'], WIN_CANALES_GANADA)}</div>
     <div class="modal-actions">
       <button class="btn secondary" onclick="closeModal()">Cancelar</button>
       <button class="btn" id="winMensajeGenBtn">Redactar</button>
     </div>
   `);
+  document.getElementById('winMensajeMicBtn').onclick = (e)=>winDictarEnCampo('f-winMensaje', e.currentTarget);
   document.getElementById('winMensajeGenBtn').onclick = async ()=>{
     const nota = document.getElementById('f-winMensaje').value.trim();
     const grupos = getCheckedWinGroups('f-winMensajeGroups');
@@ -9934,7 +9936,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '4 dic, 00:55';
+const PANEL_VERSION = '4 dic, 01:25';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
