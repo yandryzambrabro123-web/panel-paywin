@@ -3659,6 +3659,7 @@ function renderWin(){
             <button class="win-quick-btn" id="winQuickCensBtn" type="button">${winIcon('testimonio')}<span>Mandar apuestas censuradas</span></button>
             <button class="win-quick-btn" id="winQuickFlyersBtn" type="button">${winIcon('difusion')}<span>Flyers de la semana</span></button>
             <button class="win-quick-btn" id="winQuickProtocoloBtn" type="button">${winIcon('sol')}<span>Mandar protocolo de la mañana</span></button>
+            <button class="win-quick-btn" id="winQuickMensajeBtn" type="button">${winIcon('difusion')}<span>Mensaje a la comunidad</span></button>
             <button class="win-quick-btn" id="winQuickComunicadoBtn" type="button">${winIcon('difusion')}<span>Comunicado</span></button>
             <button class="win-quick-btn" id="winQuickReporteBtn" type="button">${winIcon('trofeo')}<span>Reporte de rendimiento</span></button>
           </div>
@@ -3709,6 +3710,7 @@ function renderWin(){
     }catch(e){ console.error(e); alert('No se pudo mandar el protocolo: ' + e.message); }
     finally{ btn.disabled = false; btn.querySelector('span').textContent = txt; }
   };
+  document.getElementById('winQuickMensajeBtn').onclick = ()=>{ playWinSfx('action'); openWinMensajeForm(); };
   document.getElementById('winQuickComunicadoBtn').onclick = ()=>{ playWinSfx('action'); openWinContentForm('', ['Gratis 1','Gratis 2','Gratis 3'], 'Mandar comunicado'); };
   document.getElementById('winQuickStakeBtn').onclick = ()=>{ playWinSfx('action'); openStakePagoUploadModal(); };
   document.getElementById('winQuickApuestaVipBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['VIP'], WIN_FIJO.vip); };
@@ -7546,6 +7548,7 @@ function winCorregirTel(texto){
 }
 function winAsegurarCTA(texto, kind, grupos){
   let t = winCorregirTel(texto);
+  if(kind === 'mensaje') return String(t || '').trim(); // solo comunicar: sin CTA, sin teléfono, sin link de referidos ni Masparley
   const lista = Array.isArray(grupos) ? grupos : String(grupos||'').split(',').map(x=>x.trim()).filter(Boolean);
   if(kind === 'nueva_apuesta') t = winTituloNuevaTexto(t, winKeyGanadaDeGrupos(lista) || ((winPreset && WIN_TITULO_NUEVA[winPreset.tipo]) ? winPreset.tipo : ''));
   else if(kind === 'ganada'){ const k = winKeyGanadaDeGrupos(lista); if(k) t = winTituloGanadaTexto(t, k); }
@@ -8122,6 +8125,35 @@ function openWinCaptionConfirm(kind, grupos, caption, thumb, sendImage, redactCt
       }
     };
   });
+}
+
+// Mensaje a la comunidad: solo texto. Le dices qué quieres comunicar y Win lo redacta. Sin link de referidos, sin teléfono ni CTA.
+function openWinMensajeForm(){
+  openModal(`
+    <h3>Mensaje a la comunidad</h3>
+    <div style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">Cuéntame qué quieres decirles, con tus palabras. Win lo redacta (sin links ni números) y tú lo revisas antes de mandarlo.</div>
+    <div class="field"><label>¿Qué quieres comunicar?</label><textarea id="f-winMensaje" rows="4" placeholder="Ej: hoy no hay stake por mantenimiento, mañana volvemos con todo"></textarea></div>
+    <div class="field"><label>¿A qué comunidades?</label>${winGroupPickerHTML('f-winMensajeGroups', ['Gratis 1','Gratis 2','Gratis 3'], WIN_CANALES_GANADA)}</div>
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn" id="winMensajeGenBtn">Redactar</button>
+    </div>
+  `);
+  document.getElementById('winMensajeGenBtn').onclick = async ()=>{
+    const nota = document.getElementById('f-winMensaje').value.trim();
+    const grupos = getCheckedWinGroups('f-winMensajeGroups');
+    if(!nota){ alert('Escribe qué quieres comunicar.'); return; }
+    if(!grupos.length){ alert('Marca al menos una comunidad.'); return; }
+    openModal(`<h3>Redactando...</h3><div style="text-align:center; padding:30px 0; color:var(--muted); font-size:13.5px;">Esto toma unos segundos.</div>`);
+    try{
+      const res = await fetch('/api/win-redactar', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ kind:'mensaje', destino: grupos.join(', '), code: nota }) });
+      const r = await res.json().catch(()=>({}));
+      if(!res.ok || !r.caption) throw new Error(r.error || 'sin texto');
+      openWinCaptionConfirm('mensaje', grupos, r.caption, '', null, { kind:'mensaje', destino: grupos.join(', '), code: nota }, openWinMensajeForm);
+    }catch(e){
+      console.error(e); alert('No se pudo redactar el mensaje. Intenta de nuevo.'); openWinMensajeForm();
+    }
+  };
 }
 
 function openWinContentForm(nota, destinoGuess, titulo){
@@ -9899,7 +9931,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '3 dic, 11:55';
+const PANEL_VERSION = '4 dic, 00:55';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
