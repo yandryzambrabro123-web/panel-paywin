@@ -1083,6 +1083,51 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
 const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbx63BsywQP0fTOhbzMCcoJ5jDjp1lgsaGjLMkGI47SVAfemVMuMnggWd_k-ubqzmBEMlA/exec';
+// ---------- Pase de sesión (seguridad del Sheets, 05-dic-2026) ----------
+// Al iniciar sesión, el Apps Script entrega un "pase" firmado que dura 30 días. Todo lo que el panel
+// lee o guarda en el Sheets lo lleva automáticamente (?t= en lecturas, "token" en lo que se guarda),
+// sin tener que tocar cada fetch. Si el Sheets responde "no autorizado" (pase vencido), se cierra la
+// sesión y vuelve al login.
+function panelPase(){ try{ return localStorage.getItem('panelPase') || ''; }catch(e){ return ''; } }
+function panelCerrarSesion(){
+  try{ localStorage.removeItem('panelVipAuth'); localStorage.removeItem('panelRole'); localStorage.removeItem('panelPase'); }catch(e){}
+}
+(function(){
+  const fetchOriginal = window.fetch.bind(window);
+  let avisado = false;
+  window.fetch = function(input, init){
+    let esSheets = false, esLectura = false;
+    try{
+      if(typeof input === 'string' && input.indexOf(SHEETS_API_URL) === 0){
+        esSheets = true;
+        const pase = panelPase();
+        const metodo = String((init && init.method) || 'GET').toUpperCase();
+        if(metodo === 'GET'){
+          esLectura = !/[?&]action=login/.test(input);
+          if(pase && esLectura) input = input + (input.indexOf('?') >= 0 ? '&' : '?') + 't=' + encodeURIComponent(pase);
+        }else if(pase && init && typeof init.body === 'string'){
+          const b = JSON.parse(init.body);
+          if(b && typeof b === 'object' && !Array.isArray(b) && b.action !== 'login'){
+            b.token = pase;
+            init = Object.assign({}, init, { body: JSON.stringify(b) });
+          }
+        }
+      }
+    }catch(e){}
+    const p = fetchOriginal(input, init);
+    if(esSheets && esLectura){
+      p.then((r)=>{ try{ r.clone().json().then((j)=>{
+        if(j && j.error === 'no autorizado' && !avisado){
+          avisado = true;
+          panelCerrarSesion();
+          alert('Tu sesión venció. Vuelve a entrar con tu usuario y contraseña.');
+          location.reload();
+        }
+      }).catch(()=>{}); }catch(e){} }).catch(()=>{});
+    }
+    return p;
+  };
+})();
 // Ayrton y Erika ya no tienen ningún acceso al panel -- se quitaron sus usuarios/contraseñas
 // fijos y los roles "socio"/"colaboradora" que tenían. Ahora solo entra el admin, con las
 // credenciales que valida el Google Sheet de login.
@@ -9895,9 +9940,11 @@ async function attemptLogin(){
   btn.textContent = 'Verificando...';
   btn.disabled = true;
   try{
-    const res = await fetch(`${SHEETS_API_URL}?action=login&user=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}`);
+    // La contraseña va por POST (no en la dirección web) y el Sheets devuelve el pase de sesión.
+    const res = await fetch(SHEETS_API_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ action:'login', user, password: pass }) });
     const json = await res.json();
     if(json.ok){
+      if(json.token) localStorage.setItem('panelPase', json.token);
       localStorage.setItem('panelVipAuth', 'true');
       localStorage.setItem('panelRole', 'admin');
       enterApp('admin');
@@ -9916,11 +9963,12 @@ document.getElementById('loginBtn').addEventListener('click', attemptLogin);
 document.getElementById('loginPass').addEventListener('keydown', (e)=>{ if(e.key==='Enter') attemptLogin(); });
 document.getElementById('logoutBtn').addEventListener('click', ()=>{
   cacheBorrar();
-  localStorage.removeItem('panelVipAuth');
-  localStorage.removeItem('panelRole');
+  panelCerrarSesion();
   location.reload();
 });
 
+// Sesiones guardadas de antes del pase (05-dic-2026): se piden usuario y contraseña una vez más.
+if(localStorage.getItem('panelVipAuth') === 'true' && !panelPase()) panelCerrarSesion();
 if(localStorage.getItem('panelVipAuth') === 'true'){
   const savedRole = localStorage.getItem('panelRole');
   if(savedRole === 'socio' || savedRole === 'colaboradora'){
