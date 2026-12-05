@@ -155,11 +155,12 @@ function crearInicio_(ss) {
   sh.getRange('A1:G4').setBackground(COLOR.fondoEncabezado);
   sh.setRowHeight(1, 30); sh.setRowHeight(2, 30); sh.setRowHeight(3, 30); sh.setRowHeight(4, 18);
 
-  sh.getRange('A1').setFormula('=IMAGE("' + LOGO_URL + '",4,90,90)');
+  var S = separador_(sh); // "," o ";" según la configuración regional del Sheet (en español con coma decimal es ";")
+  sh.getRange('A1').setFormula('=IMAGE("' + LOGO_URL + '"' + S + '4' + S + '90' + S + '90)');
   sh.getRange('A1:A3').merge();
   sh.getRange('B1').setValue('PANEL ADMINISTRACIÓN PAY WIN').setFontSize(20).setFontWeight('bold').setFontColor(COLOR.textoEncabezado);
   sh.getRange('B2').setValue('Base de datos del panel · NO cambies nombres de hojas ni de encabezados').setFontColor('#B9BFCC').setFontSize(10);
-  sh.getRange('B3').setFormula('="Actualizado: "&TEXT(NOW(),"dd/mm/yyyy HH:mm")').setFontColor('#B9BFCC').setFontSize(10);
+  sh.getRange('B3').setFormula('="Actualizado: "&TEXT(NOW()' + S + '"dd/mm/yyyy HH:mm")').setFontColor('#B9BFCC').setFontSize(10);
   sh.getRange('B1:B3').setVerticalAlignment('middle');
 
   // Índice
@@ -171,8 +172,8 @@ function crearInicio_(ss) {
     if (h.getName() === 'Inicio') return;
     var nombre = h.getName();
     sh.getRange(fila, 2).setValue(nombre).setFontWeight('bold');
-    sh.getRange(fila, 3).setFormula("=MAX(0,COUNTA('" + nombre + "'!A:A)-1)").setHorizontalAlignment('center');
-    sh.getRange(fila, 4).setFormula('=HYPERLINK("#gid=' + h.getSheetId() + '","Abrir →")').setHorizontalAlignment('center').setFontColor('#1A5FB4');
+    sh.getRange(fila, 3).setFormula("=MAX(0" + S + "COUNTA('" + nombre + "'!A:A)-1)").setHorizontalAlignment('center');
+    sh.getRange(fila, 4).setFormula('=HYPERLINK("#gid=' + h.getSheetId() + '"' + S + '"Abrir →")').setHorizontalAlignment('center').setFontColor('#1A5FB4');
     var bg = (fila % 2 === 0) ? COLOR.filaPar : COLOR.filaImpar;
     sh.getRange(fila, 1, 1, 4).setBackground(bg).setBorder(false, false, true, false, false, false, COLOR.borde, SpreadsheetApp.BorderStyle.SOLID);
     fila++;
@@ -184,14 +185,14 @@ function crearInicio_(ss) {
     .setBackground(COLOR.fondoEncabezado).setFontColor(COLOR.textoEncabezado).setFontWeight('bold');
   r++;
   var items = [
-    ['Miembros VIP activos', cuenta_(ss, 'VIPs', 'status', 'active')],
-    ['Miembros VIP inactivos', cuenta_(ss, 'VIPs', 'status', 'inactive')],
-    ['Apuestas VIP ganadas', cuenta_(ss, 'ApuestasVIP', 'result', 'won')],
-    ['Apuestas VIP perdidas', cuenta_(ss, 'ApuestasVIP', 'result', 'lost')],
-    ['Apuestas VIP pendientes', cuenta_(ss, 'ApuestasVIP', 'result', 'pending')],
+    ['Miembros VIP activos', cuenta_(ss, 'VIPs', 'status', 'active', S)],
+    ['Miembros VIP inactivos', cuenta_(ss, 'VIPs', 'status', 'inactive', S)],
+    ['Apuestas VIP ganadas', cuenta_(ss, 'ApuestasVIP', 'result', 'won', S)],
+    ['Apuestas VIP perdidas', cuenta_(ss, 'ApuestasVIP', 'result', 'lost', S)],
+    ['Apuestas VIP pendientes', cuenta_(ss, 'ApuestasVIP', 'result', 'pending', S)],
     ['Ganancia total apuestas VIP', suma_(ss, 'ApuestasVIP', 'ganancia')],
-    ['Apuestas gratis ganadas', cuenta_(ss, 'ApuestasGratis', 'result', 'won')],
-    ['Miembros archivados', "=MAX(0,COUNTA('VIPsArchivo'!A:A)-1)"]
+    ['Apuestas gratis ganadas', cuenta_(ss, 'ApuestasGratis', 'result', 'won', S)],
+    ['Miembros archivados', "=MAX(0" + S + "COUNTA('VIPsArchivo'!A:A)-1)"]
   ];
   items.forEach(function (it) {
     sh.getRange(r, 6).setValue(it[0]);
@@ -214,9 +215,19 @@ function letraColumna_(ss, hoja, encabezado) {
   while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
   return s;
 }
-function cuenta_(ss, hoja, encabezado, valor) {
+function cuenta_(ss, hoja, encabezado, valor, S) {
   var L = letraColumna_(ss, hoja, encabezado);
-  return L ? "=COUNTIF('" + hoja + "'!" + L + ':' + L + ',"' + valor + '")' : '=0';
+  return L ? "=COUNTIF('" + hoja + "'!" + L + ':' + L + (S || ',') + '"' + valor + '")' : '=0';
+}
+// Averigua qué separador de argumentos acepta este Sheet: prueba =SUM(1,1) en una celda libre.
+// En configuraciones con coma decimal (ej. español de Ecuador) da error y hay que usar ";".
+function separador_(sh) {
+  var c = sh.getRange(sh.getMaxRows(), sh.getMaxColumns());
+  c.setFormula('=SUM(1,1)');
+  SpreadsheetApp.flush();
+  var ok = c.getValue() === 2;
+  c.clearContent();
+  return ok ? ',' : ';';
 }
 function suma_(ss, hoja, encabezado) {
   var L = letraColumna_(ss, hoja, encabezado);
