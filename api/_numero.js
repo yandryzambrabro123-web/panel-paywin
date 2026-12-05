@@ -8,7 +8,7 @@ let cache = { at: 0, valor: NUMERO_POR_DEFECTO };
 async function numeroVigente() {
   if (Date.now() - cache.at < 20000) return cache.valor;
   try {
-    const r = await fetch(`${SHEETS_API_URL}?sheet=WinNumeros&_=${Date.now()}`);
+    const r = await fetch(`${SHEETS_API_URL}?sheet=WinNumeros&_=${Date.now()}&t=${encodeURIComponent(process.env.SHEETS_TOKEN || '')}`);
     const j = await r.json();
     if (Array.isArray(j.data)) {
       const f = j.data.find((x) => String(x.estado) === 'activo' && /^09\d{8}$/.test(String(x.numero || '').replace(/\D/g, '').replace(/^593/, '0')));

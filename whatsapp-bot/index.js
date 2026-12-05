@@ -605,7 +605,7 @@ function ecuadorAhora() {
 }
 
 async function contarHoy(hoja, campo, hoy) {
-  const r = await fetch(`${SHEETS_API_URL_RECORD}?sheet=${hoja}`);
+  const r = await fetch(`${SHEETS_API_URL_RECORD}?sheet=${hoja}&t=${encodeURIComponent(process.env.SHEETS_TOKEN || '')}`);
   const json = await r.json();
   return (json.data || []).filter(x => String(x[campo] || '').slice(0, 10) === hoy).length;
 }

@@ -43,7 +43,7 @@ async function leerHoja(hoja) {
   let ultimo = null;
   for (let i = 0; i < 3; i++) {
     try {
-      const r = await fetch(`${SHEETS}?sheet=${hoja}&_=${Date.now()}`);
+      const r = await fetch(`${SHEETS}?sheet=${hoja}&_=${Date.now()}&t=${encodeURIComponent(process.env.SHEETS_TOKEN || '')}`);
       const j = await r.json();
       if (Array.isArray(j.data)) return j.data;
       if (j && j.error && /exist|encontr|found|no hay/i.test(String(j.error))) return []; // hoja todavía no creada
@@ -80,7 +80,7 @@ async function recuperarRegistro(hoja, id, cq, tipo) {
   } catch (e) { console.error('No se pudo recuperar el registro:', e.message); return null; }
 }
 async function guardarHoja(hoja, data) {
-  const r = await fetch(SHEETS, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ sheet: hoja, data }) });
+  const r = await fetch(SHEETS, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ sheet: hoja, data, token: process.env.SHEETS_TOKEN || '' }) });
   if (!r.ok) throw new Error('No se pudo guardar ' + hoja);
 }
 // Lee, aplica el cambio y guarda. Si la lectura falla NO guarda (así nunca se borra nada).

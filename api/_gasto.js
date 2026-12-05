@@ -17,7 +17,7 @@ async function guardar(funcion, usage) {
   const costo = (tin * P_IN + tout * P_OUT) / 1e6 + web * P_WEB;
   const dia = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10); // día en Ecuador
   let filas = [];
-  const r = await fetch(`${SHEETS_API_URL}?sheet=${HOJA}`, { redirect: 'follow' });
+  const r = await fetch(`${SHEETS_API_URL}?sheet=${HOJA}&t=${encodeURIComponent(process.env.SHEETS_TOKEN || '')}`, { redirect: 'follow' });
   const j = await r.json().catch(() => ({}));
   filas = Array.isArray(j.data) ? j.data : [];
   const i = filas.findIndex((f) => String(f.dia).slice(0, 10) === dia && f.funcion === funcion);
@@ -27,7 +27,7 @@ async function guardar(funcion, usage) {
   } else {
     filas.push({ dia, funcion, llamadas: 1, tokens_entrada: tin, tokens_salida: tout, busquedas_web: web, costo_estimado: Math.round(costo * 10000) / 10000 });
   }
-  await fetch(SHEETS_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ sheet: HOJA, data: filas }) });
+  await fetch(SHEETS_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ sheet: HOJA, data: filas, token: process.env.SHEETS_TOKEN || '' }) });
 }
 
 // data = la respuesta completa de Anthropic (trae "usage"). Espera como máximo 4 s para que Vercel no corte el guardado.

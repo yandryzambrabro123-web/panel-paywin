@@ -87,7 +87,7 @@ async function getDedupeState(today) {
   let ultimo;
   for (let i = 0; i < 3; i++) {
     try {
-      const res = await fetch(`${SHEETS_API_URL}?sheet=${DEDUPE_SHEET}`);
+      const res = await fetch(`${SHEETS_API_URL}?sheet=${DEDUPE_SHEET}&t=${encodeURIComponent(process.env.SHEETS_TOKEN || '')}`);
       const json = await res.json();
       if (!Array.isArray(json.data)) throw new Error('respuesta sin datos');
       const row = json.data[0];
@@ -108,13 +108,14 @@ async function setDedupeState(today, sentStepsSet, horas) {
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({
       sheet: DEDUPE_SHEET,
+      token: process.env.SHEETS_TOKEN || '',
       data: [{ id: 'estado', lastSentDate: marcaDia(today), sentSteps: Array.from(sentStepsSet).join('|'), sentLog: Object.entries(horas || {}).map(([k, v]) => k + '=' + v).join('|') }]
     })
   });
 }
 
 async function fetchTemplatesByName() {
-  const res = await fetch(`${SHEETS_API_URL}?sheet=${TEMPLATES_SHEET}`);
+  const res = await fetch(`${SHEETS_API_URL}?sheet=${TEMPLATES_SHEET}&t=${encodeURIComponent(process.env.SHEETS_TOKEN || '')}`);
   const json = await res.json();
   const rows = json.data || [];
   const map = new Map();
