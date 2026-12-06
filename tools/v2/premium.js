@@ -55,7 +55,9 @@
     const cliTg = clientes.filter((c)=>clienteTieneTg(c)).length;
     const cliVip = clientes.filter((c)=>clienteNivel(c).id === 'vip').length;
     const topCli = clientes.filter((c)=>Number(c.montoMax) > 0).sort((a, b)=>Number(b.montoMax) - Number(a.montoMax)).slice(0, 6);
-    const ventas = (state.stakeSales || []).filter((s)=>enRango(String(s.day || '').slice(0, 10), ini, fin));
+    // Agencias del operador (meta del NORTE: 100 agencias)
+    const META_AGENCIAS = 100;
+    const nAg = (state.agencias || []).length, pctAg = Math.min(100, Math.round(nAg / META_AGENCIAS * 100));
 
     const gratis = cuenta(state.freeBets), stakes = cuenta(state.stakes);
     const grupos = [
@@ -99,14 +101,15 @@
           <span class="pm-chip" onclick="pmIr('freeBets')">Apuesta gratis</span>
           <span class="pm-chip" onclick="pmIr('stakes')">Stakes</span>
           <span class="pm-chip" onclick="pmIr('clientes')">Clientes</span>
+          <span class="pm-chip" onclick="pmIr('agencias')">Agencias</span>
         </div>
       </div>
 
       <div class="pm-kpis">
         ${kpi('Clientes', clientes.length, `<span class="pm-pill">${cliTg} con Telegram</span>` + (cliVip ? `<span class="pm-pill warn">${cliVip} nivel VIP</span>` : ''), 'gold', 0, null)}
+        <div class="card pm-kpi" style="cursor:pointer;" onclick="pmIr('agencias')"><div class="l">Agencias</div><div class="v score-value gold">${nAg}</div><div class="s"><span class="pm-pill warn">meta ${META_AGENCIAS}</span><span>${pctAg}% de la meta</span></div><div style="margin-top:14px; height:8px; border-radius:99px; background:rgba(217,178,107,.12); overflow:hidden;"><div style="width:${pctAg}%; min-width:${nAg ? 6 : 0}px; height:100%; border-radius:99px; background:linear-gradient(90deg,#B8893E,#E7C98A);"></div></div></div>
         ${kpi('Apuestas gratis', gratis.act, delta(gratis.act, gratis.prev) + '<span>vs semana pasada</span>', '', 1, diasUltimos7(state.freeBets))}
         ${kpi('Stakes', stakes.act, delta(stakes.act, stakes.prev) + '<span>vs semana pasada</span>', '', 2, diasUltimos7(state.stakes))}
-        ${kpi('Stakes vendidos', ventas.length, '<span>esta semana</span>', 'gold', 3, diasUltimos7((state.stakeSales || []).map((s)=>({ date:s.day }))))}
       </div>
 
       <div class="pm-row">
