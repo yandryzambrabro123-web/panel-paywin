@@ -2523,6 +2523,7 @@ function renderStakeSales(){
     const rows = state.stakeSales.filter(s=>s.sectionId===cur.id);
     const paid = rows.filter(s=>s.status==='paid');
     const comp = rows.filter(s=>s.status==='comp');
+    const verNums = numerosVisibles();
     body = `
       <div class="card" style="margin-bottom:16px; display:flex; gap:28px; flex-wrap:wrap; align-items:flex-end;">
         <div class="score-cell" style="flex:0;"><div class="score-label">Precio por stake</div><div class="score-value">${fmtMoney(cur.price)}</div></div>
@@ -2538,10 +2539,11 @@ function renderStakeSales(){
       </div>
       ${cur.telegramLink ? `<div class="card" style="margin-bottom:16px; font-size:13px; word-break:break-all;"><span style="color:var(--muted);">Canal de esta sección:</span> <a href="${esc(cur.telegramLink)}" target="_blank" rel="noopener" style="color:var(--accent);">${esc(cur.telegramLink)}</a></div>` : ''}
       <div class="card">
+        ${rows.length ? `<div style="display:flex; justify-content:flex-end; margin:-4px 0 8px;"><button class="btn secondary small" id="verNumerosBtn">${verNums ? '🙈 Ocultar números' : '👁 Ver números'}</button></div>` : ''}
         ${rows.length ? `<table><thead><tr><th>Nombre</th><th>Teléfono</th><th>Monto</th><th>Estado</th>${readOnly ? '' : '<th></th>'}</tr></thead><tbody>
           ${rows.map(s=>`<tr>
-            <td>${readOnly ? maskName(s.name) : s.name}</td>
-            <td class="mono">${readOnly ? maskPhone(s.phone) : (s.phone||'-')}</td>
+            <td>${readOnly ? maskName(s.name) : (verNums || !/\d{6,}/.test(String(s.name||'').replace(/\s/g,'')) ? s.name : maskPhone(String(s.name).replace(/\s/g,'')))}</td>
+            <td class="mono">${readOnly ? maskPhone(s.phone) : (verNums ? (s.phone||'-') : maskPhone(s.phone))}</td>
             <td class="mono">${fmtMoney(saleAmount(s))}</td>
             <td><span class="badge ${s.status==='paid'?'active':'pending'}">${s.status==='paid'?'Pagó':'Compensación'}</span></td>
             ${readOnly ? '' : `<td class="row-actions">
@@ -2575,6 +2577,11 @@ function renderStakeSales(){
     ${body}
   `;
 
+  const vnb = document.getElementById('verNumerosBtn');
+  if(vnb) vnb.onclick = ()=>{
+    if(numerosVisibles()){ sessionStorage.removeItem('privHasta_numeros'); renderStakeSales(); return; }
+    pedirCodigoTotp('Ver números', ()=>{ sessionStorage.setItem('privHasta_numeros', String(Date.now() + PRIV_MIN * 60000)); renderStakeSales(); });
+  };
   if(readOnly){
     document.querySelectorAll('[data-section]').forEach(el=>{
       el.onclick = ()=>{ state.stakeSectionId = el.dataset.section; renderStakeSales(); };
@@ -10725,6 +10732,32 @@ setInterval(()=>{
   if(!PRIVADAS.includes(state.view)) return;
   if(!privadoAbierto() && !document.getElementById('privCod')) privadoCerrar();
 }, 5000);
+// Números de teléfono en Ventas: censurados; se ven con el mismo código de Google Authenticator (10 min, o hasta salir de Ventas)
+function numerosVisibles(){ return Number(sessionStorage.getItem('privHasta_numeros') || 0) > Date.now(); }
+async function totpVerificar(codigo){
+  const r = await fetch('/api/win-enviar', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ modo:'totp_verificar', codigo }) });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || 'No se pudo revisar el código.');
+}
+function pedirCodigoTotp(titulo, alAbrir){
+  openModal(`<div style="text-align:center;">
+    <div style="font-size:38px;">🔒</div><h3 style="margin:6px 0;">${titulo}</h3>
+    <div style="color:var(--muted); font-size:13px; margin-bottom:14px;">Escribe el código de 6 números de <b>Google Authenticator</b> (PAYWIN Panel).</div>
+    <input id="totpModalCod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="width:190px; text-align:center; font-size:26px; letter-spacing:8px; padding:10px;">
+    <div id="totpModalErr" style="color:#ff7a7a; font-size:13px; min-height:20px; margin:10px 0;"></div>
+    <div class="modal-actions" style="justify-content:center;"><button class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn" id="totpModalBtn">Abrir</button></div></div>`);
+  const inp = document.getElementById('totpModalCod'), btn = document.getElementById('totpModalBtn');
+  const probar = async ()=>{
+    const codigo = inp.value.replace(/\D/g, '');
+    if(codigo.length !== 6){ document.getElementById('totpModalErr').textContent = 'Son 6 números.'; return; }
+    btn.disabled = true; btn.textContent = 'Revisando...';
+    try{ await totpVerificar(codigo); closeModal(); alAbrir(); }
+    catch(e){ document.getElementById('totpModalErr').textContent = e.message; inp.value = ''; inp.focus(); btn.disabled = false; btn.textContent = 'Abrir'; }
+  };
+  btn.onclick = probar;
+  inp.oninput = ()=>{ inp.value = inp.value.replace(/\D/g, '').slice(0, 6); if(inp.value.length === 6) probar(); };
+  setTimeout(()=>inp.focus(), 50);
+}
 function renderCandado(){
   document.getElementById('main').innerHTML = `
     <div style="max-width:380px; margin:70px auto; text-align:center;">
@@ -10758,6 +10791,7 @@ function renderCandado(){
 function render(){
   if(!state.loaded) return;
   PRIVADAS.filter(v=>v !== state.view).forEach(v=>sessionStorage.removeItem(privClave(v))); // al cambiar de sección, la otra se cierra al instante
+  if(state.view !== 'stakeSales') sessionStorage.removeItem('privHasta_numeros');
   if(state.view !== 'factory'){ const fl = document.getElementById('payFlotante'); if(fl) fl.style.display = 'none'; }
   document.getElementById('syncStatus').style.display = state.syncError ? 'block' : 'none';
   updateNavBadges();
@@ -10850,7 +10884,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, todo morado';
+const PANEL_VERSION = '6 dic, numeros ocultos';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
