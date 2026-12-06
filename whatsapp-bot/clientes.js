@@ -79,6 +79,28 @@ async function enviarBot(id, caption, imagen) {
 
 // destinos: [{ id, nombre, telefono, telegramId, tgUserId }]
 // 1) los que tienen el bot -> por el bot (rápido)   2) los demás -> por la cuenta PAYWIN (despacio)
+// Busca el Telegram de cada cliente en lo que ya sabemos: Clientes, registros de stake (entroId = con qué cuenta entró al
+// canal), registros y miembros VIP, y miembros de los canales (su @usuario). Así la cuenta PAYWIN llega aunque oculten su número.
+async function enriquecer(destinos) {
+  const hojas = ['Clientes', 'RegistrosStake', 'RegistrosVip', 'VIPs', 'CanalMiembros'];
+  const [cli, rs, rv, vips, mi] = await Promise.all(hojas.map((h) => H.leerHoja(h).catch(() => [])));
+  const u9 = (t) => String(t || '').replace(/\D/g, '').slice(-9);
+  const porTel = new Map();
+  const add = (tel, id) => { const k = u9(tel), i = String(id || '').replace(/\D/g, ''); if (k.length === 9 && i.length >= 5 && !porTel.has(k)) porTel.set(k, i); };
+  rs.forEach((f) => add(f.telefono, f.entroId)); rv.forEach((f) => add(f.telefono, f.telegramId)); vips.forEach((f) => add(f.contact, f.telegramId));
+  const cliPorId = new Map(cli.map((c) => [String(c.id), c]));
+  const usuario = new Map(mi.filter((m) => m.usuario).map((m) => [String(m.userId), String(m.usuario)]));
+  let n = 0;
+  for (const d of destinos) {
+    const c = cliPorId.get(String(d.id)) || {};
+    const id = String(c.telegramId || '').replace(/\D/g, '') || porTel.get(u9(d.telefono)) || '';
+    if (id) { d.tgIdConocido = id; n++; }
+    const us = String(c.telegramUser || '').replace(/^@/, '') || (id && usuario.get(id)) || '';
+    if (us) d.tgUsuario = us;
+  }
+  return n;
+}
+
 async function difundir({ texto, imagen, destinos, titulo }) {
   enviando = true; fileIdBot = '';
   if (cuenta) cuenta.empezarDifusion();
@@ -100,7 +122,11 @@ async function difundir({ texto, imagen, destinos, titulo }) {
       await new Promise((r) => setTimeout(r, 60));
     }
     const hayCuenta = cuenta && cuenta.estado().conectada;
-    if (hayCuenta) await cuenta.resolverLote(paraCuenta).catch((e) => console.error('Lote:', e.message));
+    if (hayCuenta) {
+      await enriquecer(paraCuenta).catch((e) => console.error('Enriquecer:', e.message));
+      await cuenta.calentar().catch(() => {});
+      await cuenta.resolverLote(paraCuenta).catch((e) => console.error('Lote:', e.message));
+    }
     for (let i = 0; i < paraCuenta.length; i++) {
       const d = paraCuenta[i];
       if (!d.telefono && !d.tgUserId) { sinNumero.push(d); continue; }

@@ -176,6 +176,22 @@ async function resolverLote(destinos) {
   }
 }
 
+// Muchos clientes no dejan que los encuentren por su número (privacidad de Telegram), pero SÍ los conocemos: entraron al
+// canal de stake o al grupo VIP con su cuenta. La cuenta PAYWIN "aprende" a esas personas leyendo los miembros de los
+// grupos y canales donde ella está (si es administradora de los canales, ve a todos). Se hace una vez por difusión.
+let calentadoEn = 0;
+async function calentar() {
+  if (!client || Date.now() - calentadoEn < 10 * 60 * 1000) return;
+  calentadoEn = Date.now();
+  try {
+    const dialogos = await client.getDialogs({ limit: 300 });
+    for (const d of dialogos) {
+      if (!d.isGroup && !d.isChannel) continue;
+      await client.getParticipants(d.entity, { limit: 5000 }).catch(() => {}); // si no es admin del canal, Telegram no deja: se salta
+    }
+  } catch (e) { console.error('Cuenta TG calentar:', e.message); }
+}
+
 // Manda a un cliente. Devuelve { ok:true, userId } | { ok:false, motivo:'notg'|'frenada'|'error', error }
 let mediaReusable = null;
 async function enviarA(dest, { texto, imagen }) {
@@ -184,6 +200,9 @@ async function enviarA(dest, { texto, imagen }) {
   try {
     let user = null;
     if (dest.tgUserId) user = await client.getInputEntity(Number(dest.tgUserId)).catch(() => null);
+    // por su usuario (@) o por su id de Telegram (el que usó para entrar al canal / VIP): sirve aunque oculte su número
+    if (!user && dest.tgUsuario) user = await client.getInputEntity(String(dest.tgUsuario).replace(/^@/, '')).catch(() => null);
+    if (!user && dest.tgIdConocido) user = await client.getInputEntity(Number(dest.tgIdConocido)).catch(() => null);
     if (!user) {
       if (!dest.telefono || (dest.resuelto && !dest.tgUserId)) return { ok: false, motivo: 'notg' }; // ya se buscó en lote y no tiene Telegram
       const u = await buscarPorTelefono(dest.telefono, dest.nombre);
@@ -279,4 +298,4 @@ function montar(app, helpers, { requireApiKey }) {
   });
 }
 
-module.exports = { montar, enviarA, resolverLote, empezarDifusion, pausaCuenta, estado, telInternacional };
+module.exports = { montar, enviarA, resolverLote, calentar, empezarDifusion, pausaCuenta, estado, telInternacional };
