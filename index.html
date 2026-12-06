@@ -10372,7 +10372,12 @@ function openClientesDifusion(){
 
 // Difusión directa a mano (6-dic-2026): para los clientes sin Telegram conectado. Cada botón copia el mensaje y abre
 // el chat de Telegram de ese cliente por su número (t.me/+593...); tú pegas y envías. Telegram no deja dejar el texto ya escrito.
-function openClientesDifusionManual(lista, texto, imagen){
+async function openClientesDifusionManual(lista, texto, imagen){
+  // por WhatsApp va también el link del bot: el que lo toca queda conectado y las próximas promos le llegan solas por Telegram
+  let botLink = ''; try{ botLink = (await clientesBotInfo()).link || ''; }catch(e){}
+  const textoWa = botLink ? `${texto}
+
+📲 *Recibe las promos directo en Telegram:* toca aquí 👉 ${botLink}` : texto;
   const filas = lista.map(c=>({ c, num: waNumberFromPhone(c.telefono) }));
   const plano = texto.replace(/\*/g, '');
   openModal(`
@@ -10388,7 +10393,7 @@ function openClientesDifusionManual(lista, texto, imagen){
         <div style="font-size:13.5px; font-weight:600;">${cliEsc(f.c.nombre || '(sin nombre)')}</div>
         <div style="font-size:12px; color:var(--muted);">${numerosVisibles() ? cliEsc(f.c.telefono || '') : maskPhone(f.c.telefono || '')}</div>
       </div>
-      ${f.num ? `<a href="https://wa.me/${f.num}?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener" class="btn small" title="Abre WhatsApp con el mensaje ya escrito">🟢 WhatsApp</a>
+      ${f.num ? `<a href="https://wa.me/${f.num}?text=${encodeURIComponent(textoWa)}" target="_blank" rel="noopener" class="btn small" title="Abre WhatsApp con el mensaje ya escrito">🟢 WhatsApp</a>
       ${f.c.tgEstado === 'notg' ? '' : `<a href="https://t.me/+${f.num}" target="_blank" rel="noopener" class="btn secondary small" data-climan-tg="${i}">✈️ Telegram</a>`}
       <button class="btn secondary small" data-climan-ok="${i}">✓ Enviado</button>` : '<span style="font-size:12px; color:var(--muted);">Sin teléfono</span>'}
     </div>`).join('')}
@@ -10991,7 +10996,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, manual whatsapp';
+const PANEL_VERSION = '6 dic, manual con link bot';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
