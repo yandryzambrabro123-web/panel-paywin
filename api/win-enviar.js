@@ -285,7 +285,7 @@ module.exports = async function handler(req, res) {
     const botRes = await fetch(`${base}/enviar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': botKey },
-      body: JSON.stringify({ grupoId, texto, imagenBase64, imagenUrl, mediaType, banner: !!banner, tipo: tipo || '' })
+      body: JSON.stringify({ grupoId, texto, imagenBase64, imagenUrl, mediaType, banner: false /* 6-dic-2026: sin banner APUESTA GRATIS */, tipo: tipo || '' })
     });
     const data = await botRes.json().catch(() => ({}));
     if (!botRes.ok) {

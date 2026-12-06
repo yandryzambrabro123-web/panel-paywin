@@ -7334,8 +7334,8 @@ async function winMarcaAgua(base64, mediaType, tipo){
     const img = await new Promise((ok, no)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = no; i.src = 'data:' + (mediaType || 'image/jpeg') + ';base64,' + base64; });
     if(tipo === 'gratis'){
       // Franja negra debajo de la captura con el logo chico + "APUESTA GRATIS": la captura (y el código) queda 100% libre.
-      const lado = Math.max(70, Math.round(img.width * 0.16));
-      const banda = Math.round(lado * 1.3);
+      const lado = Math.max(40, Math.round(img.width * 0.09)); // lo más chico posible, en franja aparte: nunca tapa el código
+      const banda = Math.round(lado * 1.2);
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height + banda;
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#0b0906'; ctx.fillRect(0, 0, c.width, c.height);
@@ -8374,7 +8374,7 @@ function openWinCaptionConfirm(kind, grupos, caption, thumb, sendImage, redactCt
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             modo: 'directo', grupoId: jid, texto: finalCaption,
-            banner: kind === 'nueva_apuesta' && /^gratis/i.test(grupo),
+            banner: false, // 6-dic-2026: ya no va el banner "APUESTA GRATIS"
             tipo: winSepTipo(kind, grupo),
             imagenBase64: sendImage && !sendImage.url ? sendImage.base64 : '',
             imagenUrl: sendImage && sendImage.url ? sendImage.url : '',
