@@ -154,7 +154,7 @@ async function publicar({ clave, texto, imagenes, titulo }) {
     }
   }
   const fotos = (imagenes || []).filter((i) => i && (i.base64 || i.url));
-  const t = String(texto || '');
+  const t = await require('./numero').alVigente(String(texto || '')); // número activo de WinNumeros
   const enviados = [];
   if (fotos.length === 1 && t.length <= 1000) enviados.push(await enviarFoto(c.chatId, fotos[0], t));
   else {

@@ -7670,7 +7670,7 @@ const winSoloVip = (g)=>{ const l = Array.isArray(g) ? g : String(g||'').split('
 const winTelPara = (g)=> (winSoloVip(g) || (Array.isArray(g) && g.length && g.every(winEsCanal))) ? '' : WIN_TELEFONO;
 // Llamado a escribir: en negrita gruesa y sin tildes ni Ñ (así las letras salen parejas); el número va normal para que sea tocable.
 const WIN_CTA_POR_TIPO = {
-  nueva_apuesta: n => `📲 ${winNegrita('¿QUIERES ENTRAR AL VIP? ESCRIBE AL')} *${n}*`,
+  nueva_apuesta: n => `📲 ${winNegrita('RECARGAS Y RETIROS: ESCRIBE AL')} *${n}*`,
   ganada: n => `📲 ${winNegrita('GANA CON NOSOTROS: ESCRIBE AL')} *${n}*`,
   partidos_dia: n => `📲 ${winNegrita('PREGUNTA POR LOS PICKS DE HOY:')} ${n}`,
   collage: n => `📲 ${winNegrita('RECARGA Y RETIRA CON CONFIANZA:')} ${n}`,
@@ -10254,6 +10254,7 @@ function openClientesDifusion(){
     <div id="cliDifInfo" style="font-size:13px; color:var(--accent); margin:6px 0;"></div>
     <div class="modal-actions">
       <button class="btn secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn secondary" id="cliDifManual" title="Abre el chat de Telegram de cada uno para que tú le mandes el mensaje">📲 Manual</button>
       <button class="btn" id="cliDifEnviar">Enviar</button>
     </div>`);
   let imagen = null, cuentaOk = null;
@@ -10265,6 +10266,7 @@ function openClientesDifusion(){
       (num && cuentaOk === false ? '<br><span style="color:#ff7a7a;">⚠️ La cuenta de Telegram PAYWIN no está conectada: a esos ' + num + ' no les llegará. Toca "👤 Cuenta de Telegram" para conectarla.</span>' : '') +
       (num ? `<br><span style="color:var(--muted); font-size:12px;">Por la cuenta se manda despacio (1 cada 15-30 s): ${num} tardan unos ${Math.ceil(num * 22 / 60)} min. Al terminar te llega el resumen por Telegram.</span>` : '');
     document.getElementById('cliDifEnviar').textContent = `Enviar a ${l.length}`;
+    const man = document.getElementById('cliDifManual'); if(man){ man.style.display = num ? '' : 'none'; man.textContent = `📲 Manual (${num})`; }
     const todosCb = document.getElementById('cliDifTodos'); const cbs = document.querySelectorAll('.cliDifNivel');
     todosCb.checked = Array.from(cbs).every(x=>x.checked);
   };
@@ -10275,8 +10277,13 @@ function openClientesDifusion(){
   document.getElementById('cliDifImg').onchange = async (e)=>{
     const f = e.target.files && e.target.files[0]; imagen = null; document.getElementById('cliDifPrev').innerHTML = '';
     if(!f) return;
-    try{ const im = await fileToCompressedImage(f, 1280, 0.85); imagen = { base64: im.base64, mediaType: im.mediaType }; document.getElementById('cliDifPrev').innerHTML = `<img src="${im.previewUrl}" style="max-width:100%; max-height:200px; border-radius:8px; margin-top:8px;">`; }
+    try{ const im = await fileToCompressedImage(f, 1280, 0.85); imagen = { base64: im.base64, mediaType: im.mediaType, previewUrl: im.previewUrl }; document.getElementById('cliDifPrev').innerHTML = `<img src="${im.previewUrl}" style="max-width:100%; max-height:200px; border-radius:8px; margin-top:8px;">`; }
     catch(err){ alert(err.message); }
+  };
+  document.getElementById('cliDifManual').onclick = ()=>{
+    const texto = document.getElementById('cliDifTxt').value.trim();
+    if(!texto) return alert('Escribe el mensaje primero.');
+    openClientesDifusionManual(destinatarios().filter(c=>!clienteTieneTg(c)), texto, imagen);
   };
   document.getElementById('cliDifEnviar').onclick = async (e)=>{
     const texto = document.getElementById('cliDifTxt').value.trim();
@@ -10294,6 +10301,38 @@ function openClientesDifusion(){
       alert(`✅ Listo: se está mandando a ${j.total} cliente${j.total === 1 ? '' : 's'}` + (j.porCuenta != null ? ` (${j.porBot} por el bot y ${j.porCuenta} por la cuenta PAYWIN).` : '.') + `\nCuando termine te llega el resumen por Telegram.`);
     }catch(err){ b.disabled = false; info(); alert('No se pudo mandar: ' + err.message); }
   };
+}
+
+// Difusión directa a mano (6-dic-2026): para los clientes sin Telegram conectado. Cada botón copia el mensaje y abre
+// el chat de Telegram de ese cliente por su número (t.me/+593...); tú pegas y envías. Telegram no deja dejar el texto ya escrito.
+function openClientesDifusionManual(lista, texto, imagen){
+  const filas = lista.map(c=>({ c, num: waNumberFromPhone(c.telefono) }));
+  const plano = texto.replace(/\*/g, '');
+  openModal(`
+    <h3>📲 Difusión directa · ${filas.length} cliente${filas.length === 1 ? '' : 's'}</h3>
+    <div style="font-size:12.5px; color:var(--muted); margin-bottom:12px;">Toca <b>Telegram</b> en cada uno: el mensaje se copia solo y se abre su chat. Ahí <b>pega</b> (mantén presionado → Pegar) y envía. Ve marcando "✓ Enviado" para no perder el hilo.</div>
+    ${imagen && imagen.previewUrl ? `<div style="display:flex; align-items:center; gap:12px; padding:10px; margin-bottom:12px; border:1px solid var(--border); border-radius:10px;">
+      <img src="${imagen.previewUrl}" style="width:56px; height:56px; object-fit:cover; border-radius:8px;">
+      <div style="flex:1; font-size:12px; color:var(--muted);">La foto no viaja por el enlace: guárdala una vez y adjúntala desde tu galería en cada chat.</div>
+      <a class="btn secondary small" href="${imagen.previewUrl}" download="promo.jpg">💾 Guardar foto</a></div>` : ''}
+    <div style="max-height:52vh; overflow:auto;">
+    ${filas.map((f, i)=>`<div id="cliManRow-${i}" style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--border);">
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:13.5px; font-weight:600;">${cliEsc(f.c.nombre || '(sin nombre)')}</div>
+        <div style="font-size:12px; color:var(--muted);">${numerosVisibles() ? cliEsc(f.c.telefono || '') : maskPhone(f.c.telefono || '')}</div>
+      </div>
+      ${f.num ? `<a href="https://t.me/+${f.num}" target="_blank" rel="noopener" class="btn small" data-climan-tg="${i}">✈️ Telegram</a>
+      <button class="btn secondary small" data-climan-ok="${i}">✓ Enviado</button>` : '<span style="font-size:12px; color:var(--muted);">Sin teléfono</span>'}
+    </div>`).join('')}
+    </div>
+    <div class="modal-actions"><button class="btn secondary" id="cliManCopiar">📋 Copiar mensaje</button><button class="btn" onclick="closeModal()">Listo, cerrar</button></div>`);
+  const copiar = ()=>{ try{ navigator.clipboard.writeText(plano).catch(()=>{}); }catch(e){} };
+  document.getElementById('cliManCopiar').onclick = ()=>{ copiar(); alert('Mensaje copiado.'); };
+  filas.forEach((f, i)=>{
+    const a = document.querySelector(`[data-climan-tg="${i}"]`); if(a) a.addEventListener('click', copiar);
+    const ok = document.querySelector(`[data-climan-ok="${i}"]`);
+    if(ok) ok.onclick = ()=>{ const row = document.getElementById(`cliManRow-${i}`); if(row) row.style.opacity = '0.4'; ok.textContent = 'Enviado ✓'; ok.disabled = true; };
+  });
 }
 
 /* ---------- AGENCIAS (operador 1X2 MASPARLEY, dic-2026) ----------
@@ -10884,7 +10923,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, sin mic manual';
+const PANEL_VERSION = '6 dic, difusion manual';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
