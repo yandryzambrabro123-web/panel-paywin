@@ -50,8 +50,8 @@ Operaciones:
 - "no" si no es una transacción.
 Bancos posibles (id): pichincha, guayaquil, pacifico, produbanco. Es el banco DEL DUEÑO donde entra o sale el dinero (en una recarga, el banco destino de la transferencia del cliente; en un retiro, el banco desde el que el dueño paga). Si no se ve, null.
 Casa (id): masparley, ecuabet, onexbet. Si no se ve, "masparley".
-Hoy es ${hoy}. Responde SOLO un JSON: {"op":"rc|rt|mr|mt|pg|no","monto":numero|null,"banco":"id"|null,"casa":"id","referencia":"texto"|null,"fecha":"AAAA-MM-DD"|null,"cliente":"nombre"|null,"seguro":true|false}
-- monto: el valor de la operación tal cual se ve (no inventes). referencia: número de comprobante/transacción tal cual. seguro: false si dudas de la operación.${texto ? `\nEl dueño escribió junto a la captura: "${String(texto).slice(0, 200)}" — si dice la operación, el monto o el banco, eso MANDA sobre lo que veas.` : ''}`;
+Hoy es ${hoy}. Responde SOLO un JSON: {"op":"rc|rt|mr|mt|pg|no","monto":numero|null,"banco":"id"|null,"casa":"id","referencia":"texto"|null,"fecha":"AAAA-MM-DD"|null,"cliente":"nombre"|null,"seguro":true|false,"varias":true|false,"duda":"texto"|null}
+- monto: el valor de la operación tal cual se ve (no inventes). referencia: número de comprobante/transacción tal cual. seguro: false si NO entiendes bien qué pasó o dudas de la operación; en "duda" explica en una frase corta y simple qué no entiendes. varias: true si en la captura hay MÁS DE UNA transacción distinta (en ese caso pon la más reciente y explica en "duda").${texto ? `\nEl dueño escribió junto a la captura: "${String(texto).slice(0, 200)}" — si dice la operación, el monto o el banco, eso MANDA sobre lo que veas.` : ''}`;
   let err = 'no respondió';
   for (const modelo of MODELOS()) {
     try {
@@ -76,7 +76,9 @@ Hoy es ${hoy}. Responde SOLO un JSON: {"op":"rc|rt|mr|mt|pg|no","monto":numero|n
         referencia: o.referencia ? String(o.referencia).replace(/\s+/g, '').slice(0, 40) : '',
         fecha: /^\d{4}-\d{2}-\d{2}$/.test(String(o.fecha || '')) ? o.fecha : '',
         cliente: o.cliente ? String(o.cliente).slice(0, 60) : '',
-        seguro: o.seguro !== false
+        seguro: o.seguro !== false && o.varias !== true,
+        varias: o.varias === true,
+        duda: o.duda ? String(o.duda).slice(0, 200) : ''
       };
     } catch (e) { err = e.message.slice(0, 80); }
   }
@@ -117,6 +119,7 @@ async function registrar(id, p) {
   return !repetida;
 }
 
+const lote = { reg: 0, rep: 0, ayuda: 0 };
 async function procesarFoto(m) {
   const chat = m.chat.id;
   const decir = (text, extra) => H.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text, reply_to_message_id: m.message_id, ...(extra || {}) }).catch((e) => console.error('Cuadre captura:', e.message));
@@ -124,36 +127,53 @@ async function procesarFoto(m) {
   try {
     buf = await bajarFoto(m);
     sha = require('crypto').createHash('sha256').update(buf).digest('hex').slice(0, 24);
-  } catch (e) { return decir('⚠️ No pude abrir esa imagen: ' + H.esc(e.message)); }
+  } catch (e) { lote.ayuda++; return decir('⚠️ No pude abrir esa imagen: ' + H.esc(e.message)); }
   const cuadre = await H.leerHoja(HOJA).catch(() => []);
-  if (cuadre.some((f) => String(f.createdBy) === 'cap:' + sha)) return decir('✅ Esta captura ya estaba registrada en el cuadre. No la sumé otra vez.');
+  if (cuadre.some((f) => String(f.createdBy) === 'cap:' + sha)) return lote.rep++, decir('✅ Esta captura ya estaba registrada en el cuadre. No la sumé otra vez.');
   const ia = await leerConIA(buf, m.caption || '');
-  if (ia.error) return decir(`⚠️ La IA no pudo leer la captura (${H.esc(ia.error)}). Regístrala en el panel → Cuadre.`);
-  if (ia.op === 'no') return decir('🤔 Eso no parece una transacción. Si lo es, mándala otra vez con un texto, ej: <i>recarga 20 pichincha</i>.');
-  if (!ia.monto) return decir('🤔 No pude leer el monto. Mándala otra vez con el monto escrito, ej: <i>recarga 20 pichincha</i>.');
+  if (ia.error) return lote.ayuda++, decir(`⚠️ La IA no pudo leer la captura (${H.esc(ia.error)}). Regístrala en el panel → Cuadre.`);
+  if (ia.op === 'no') return lote.ayuda++, decir('🤔 Eso no parece una transacción. Si lo es, mándala otra vez con un texto, ej: <i>recarga 20 pichincha</i>.');
+  if (!ia.monto) return lote.ayuda++, decir('🤔 No pude leer el monto. Mándala otra vez con el monto escrito, ej: <i>recarga 20 pichincha</i>.');
   // ¿Ya está en el cuadre por su número de comprobante?
   const ref = (ia.referencia || '').toLowerCase();
-  if (ref.length >= 5 && cuadre.some((f) => String(f.comprobanteNumero || '').toLowerCase() === ref)) return decir(`✅ El comprobante ${H.esc(ia.referencia)} ya estaba en el cuadre. No lo sumé otra vez.`);
+  if (ref.length >= 5 && cuadre.some((f) => String(f.comprobanteNumero || '').toLowerCase() === ref)) return lote.rep++, decir(`✅ El comprobante ${H.esc(ia.referencia)} ya estaba en el cuadre. No lo sumé otra vez.`);
   // ¿Es el pago de un stake/VIP que entró por el registro y ya se acreditó con el botón?
   const huellasPago = await H.leerHoja('Comprobantes').catch(() => []);
   const pago = ref.length >= 5 ? huellasPago.find((f) => String(f.ref || '').toLowerCase() === ref && (f.tipo === 'stake' || f.tipo === 'vip')) : null;
   if (pago) {
     const marca = 'auto:' + (pago.tipo === 'vip' ? 'vp' : 'st') + pago.registroId;
-    if (cuadre.some((f) => String(f.createdBy) === marca)) return decir(`✅ Es el pago de ${pago.tipo === 'vip' ? 'VIP' : 'stake'} de ${H.esc(pago.nombre || 'un cliente')} y ya estaba acreditado. No lo sumé otra vez.`);
+    if (cuadre.some((f) => String(f.createdBy) === marca)) return lote.rep++, decir(`✅ Es el pago de ${pago.tipo === 'vip' ? 'VIP' : 'stake'} de ${H.esc(pago.nombre || 'un cliente')} y ya estaba acreditado. No lo sumé otra vez.`);
     ia.op = 'pg';
   }
   const id = require('crypto').randomBytes(5).toString('hex');
   const p = { sha, monto: ia.monto, banco: ia.banco, casa: ia.casa, op: ia.op || 'rc', ref: ia.referencia || '', fecha: ia.fecha && ia.fecha <= H.hoyEC() ? ia.fecha : '', cliente: ia.cliente, hecho: false, ts: Date.now() };
   pendientes.set(id, p);
   for (const [k, v] of pendientes) if (Date.now() - v.ts > 3 * 86400000) pendientes.delete(k);
+  if (!ia.seguro) { // no entendió bien la situación: no registra nada y te pregunta
+    lote.ayuda++;
+    const ops = Object.keys(OPS).map((k) => ({ text: OPS[k], callback_data: `cc:${id}:o${k}` }));
+    return decir(`🤔 <b>No entendí bien esta captura</b> ($${p.monto.toFixed(2)}${p.cliente ? ' · ' + H.esc(p.cliente) : ''}).\n${H.esc(ia.duda || (ia.varias ? 'Veo más de una transacción.' : 'No sé qué operación fue.'))}${ia.varias ? '\nSi son varias, mándalas por separado o escribe cuál es junto a la foto.' : ''}\n¿Qué fue? (todavía no registré nada)`, { reply_markup: { inline_keyboard: [ops.slice(0, 2), ops.slice(2, 4), ops.slice(4), [{ text: '↩️ No registrar', callback_data: `cc:${id}:x` }]] } });
+  }
   if (necesitaBanco(p.op) && !p.banco) {
+    lote.ayuda++;
     return decir(`💰 <b>${OPS[p.op]}</b> — $${p.monto.toFixed(2)}${p.cliente ? '\n👤 ' + H.esc(p.cliente) : ''}\n¿En qué banco fue?`, { reply_markup: { inline_keyboard: [BANCOS.slice(0, 2), BANCOS.slice(2)].map((f) => f.map((b) => ({ text: b[1], callback_data: `cc:${id}:b${b[0]}` }))).concat([[{ text: '↩️ No registrar', callback_data: `cc:${id}:x` }]]) } });
   }
-  if (!(await registrar(id, p))) return decir('✅ Ese comprobante ya estaba en el cuadre. No lo sumé otra vez.');
-  return decir(`🧾 <b>${OPS[p.op]}</b> — $${p.monto.toFixed(2)}${p.cliente ? ' · ' + H.esc(p.cliente) : ''}\n${resumen(p)}${ia.seguro ? '' : '\n⚠️ No estoy 100% seguro de la operación: revísala.'}\n<i>Si algo no es así, toca abajo.</i>`, { reply_markup: teclado(id, p) });
+  if (!(await registrar(id, p))) return lote.rep++, decir('✅ Ese comprobante ya estaba en el cuadre. No lo sumé otra vez.');
+  lote.reg++;
+  return decir(`🧾 <b>${OPS[p.op]}</b> — $${p.monto.toFixed(2)}${p.cliente ? ' · ' + H.esc(p.cliente) : ''}\n${resumen(p)}\n<i>Si algo no es así, toca abajo.</i>`, { reply_markup: teclado(id, p) });
 }
 
-let cola = Promise.resolve();
+let cola = Promise.resolve(), enCola = 0, timerLote = null;
+// Cuando mandas varias capturas seguidas (ej. 10), al terminar todas te llega un resumen del lote.
+function cerrarLote() {
+  clearTimeout(timerLote);
+  timerLote = setTimeout(() => {
+    if (enCola) return;
+    const total = lote.reg + lote.rep + lote.ayuda;
+    if (total >= 2) H.tg('sendMessage', { chat_id: H.TG_ADMIN(), parse_mode: 'HTML', text: `📦 <b>Lote de ${total} capturas</b>\n✅ ${lote.reg} registradas en el cuadre` + (lote.rep ? `\n🔁 ${lote.rep} ya estaban (no se sumaron)` : '') + (lote.ayuda ? `\n🤔 ${lote.ayuda} necesitan que me digas qué fue (arriba, con botones)` : '') }).catch(() => {});
+    lote.reg = lote.rep = lote.ayuda = 0;
+  }, 4000);
+}
 function montar(stakes) {
   H = stakes;
   H.hooks.push(async (u) => {
@@ -161,7 +181,8 @@ function montar(stakes) {
     if (!m || !m.chat || String(m.chat.id) !== H.TG_ADMIN()) return;
     const esImagen = (m.photo && m.photo.length) || (m.document && /^image\//.test(String(m.document.mime_type || '')));
     if (!esImagen || /^\//.test(String(m.caption || ''))) return;
-    cola = cola.then(() => procesarFoto(m)).catch((e) => console.error('Cuadre captura:', e.message)); // de una en una, sin frenar al bot
+    enCola++; clearTimeout(timerLote);
+    cola = cola.then(() => procesarFoto(m)).catch((e) => { lote.ayuda++; console.error('Cuadre captura:', e.message); }).then(() => { enCola--; if (!enCola) cerrarLote(); }); // de una en una, sin frenar al bot
   });
   H.manejadores.cc = async (cq, [id, accion]) => {
     const p = pendientes.get(id);
