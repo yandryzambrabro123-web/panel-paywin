@@ -44,7 +44,7 @@ async function conectar(from, contacto) {
     if (i >= 0) {
       resultado = 'existente'; nombre = filas[i].nombre || nombreTg;
       const copia = filas.slice();
-      copia[i] = { ...filas[i], telegramId: String(from.id), telegramUser: from.username || filas[i].telegramUser || '', telefono: filas[i].telefono || tel, updatedAt: ahora };
+      copia[i] = { ...filas[i], telegramId: String(from.id), telegramUser: from.username || filas[i].telegramUser || '', tgEstado: '', telefono: filas[i].telefono || tel, updatedAt: ahora };
       return copia;
     }
     return [...filas, { id: H.nuevoId(), nombre: nombreTg, telefono: tel, cedula: '', ciudad: '', telegramId: String(from.id), telegramUser: from.username || '', montoMax: 0, notas: 'Se conectó solo por Telegram', origen: 'telegram', createdAt: ahora, updatedAt: ahora }];
@@ -83,7 +83,7 @@ async function difundir({ texto, imagen, destinos, titulo }) {
   enviando = true; fileIdBot = '';
   if (cuenta) cuenta.empezarDifusion();
   const caption = aHtml(texto || '');
-  let porBot = 0, porCuenta = 0;
+  let porBot = 0, porCuenta = 0, botNo = 0;
   const notg = [], fallidos = [], sinNumero = [], marcar = new Map(); // id cliente -> cambios
   let frenada = '';
   try {
@@ -93,6 +93,8 @@ async function difundir({ texto, imagen, destinos, titulo }) {
       try { await enviarBot(d.telegramId, caption, imagen); porBot++; }
       catch (e) {
         if (/Too Many Requests/i.test(e.message)) await new Promise((r) => setTimeout(r, 5000));
+        // nunca le escribió al bot, lo bloqueó o borró su cuenta: el bot ya no le puede escribir (sale en "📲 Manual" del panel)
+        else if (d.id && /forbidden|chat not found|blocked|deactivated|initiate conversation/i.test(e.message)) { marcar.set(d.id, { tgEstado: 'botno' }); botNo++; }
         paraCuenta.push(d); // lo bloqueó o borró el chat: se intenta por la cuenta
       }
       await new Promise((r) => setTimeout(r, 60));
@@ -117,7 +119,7 @@ async function difundir({ texto, imagen, destinos, titulo }) {
   const total = destinos.length;
   const sinCuenta = !(cuenta && cuenta.estado().conectada) && fallidos.length;
   const t = `📣 <b>Difusión masiva${titulo ? ' — ' + H.esc(titulo) : ''}</b>\n✅ Llegó a ${porBot + porCuenta} de ${total}` +
-    (porBot ? `\n🤖 ${porBot} por el bot` : '') + (porCuenta ? `\n👤 ${porCuenta} por la cuenta PAYWIN` : '') +
+    (porBot ? `\n🤖 ${porBot} por el bot` : '') + (porCuenta ? `\n👤 ${porCuenta} por la cuenta PAYWIN` : '') + (botNo ? `\n🚫 A ${botNo} el bot no les puede escribir (nunca le escribieron o lo bloquearon): usa 📲 Manual` : '') +
     (notg.length ? `\n📵 ${notg.length} no tienen Telegram con ese número (o no dejan que los encuentren)` : '') +
     (sinNumero.length ? `\n☎️ ${sinNumero.length} no tienen número guardado` : '') +
     (fallidos.length ? `\n⚠️ ${fallidos.length} no se mandaron${sinCuenta ? ': la cuenta de Telegram PAYWIN no está conectada (panel → Clientes)' : ''}` : '') +

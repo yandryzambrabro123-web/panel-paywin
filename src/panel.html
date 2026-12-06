@@ -10002,7 +10002,7 @@ const CLIENTE_NIVELES = [
 ];
 function clienteNivel(c){ const m = Number(c && c.montoMax) || 0; return CLIENTE_NIVELES.find(n=>m >= n.min) || CLIENTE_NIVELES[CLIENTE_NIVELES.length-1]; }
 function clientesVisibles(){ return (state.clientes || []).filter(c=>c.origen !== 'borrado'); }
-function clienteTieneTg(c){ return /^\d{4,}$/.test(String(c && c.telegramId || '').trim()); }
+function clienteTieneTg(c){ return /^\d{4,}$/.test(String(c && c.telegramId || '').trim()) && !(c && c.tgEstado === 'botno'); } // 'botno': el bot ya no le puede escribir
 function clienteAlcanzable(c){ return clienteTieneTg(c) || !!String(c && c.tgUserId || '').trim() || cliTel9(c && c.telefono).length === 9; }
 function clienteTgHTML(c){
   const resp = c.respondio ? `<div style="font-size:11px; color:#43D9A0;">💬 Respondió ${fmtDate(String(c.respondio).slice(0,10))}</div>` : '';
@@ -10923,7 +10923,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, difusion manual';
+const PANEL_VERSION = '6 dic, bot sin chat';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
