@@ -10268,7 +10268,7 @@ function openClientesDifusion(){
     const el = document.getElementById('cliDifInfo'); if(!el) return;
     el.innerHTML = `Se mandará a <b>${l.length}</b> cliente${l.length === 1 ? '' : 's'}: ${bot} por el bot y ${num} por la cuenta PAYWIN.` +
       (num && cuentaOk === false ? '<br><span style="color:#ff7a7a;">⚠️ La cuenta de Telegram PAYWIN no está conectada: a esos ' + num + ' no les llegará. Toca "👤 Cuenta de Telegram" para conectarla.</span>' : '') +
-      (num ? `<br><span style="color:var(--muted); font-size:12px;">Por la cuenta se manda despacio (1 cada 15-30 s): ${num} tardan unos ${Math.ceil(num * 22 / 60)} min. Al terminar te llega el resumen por Telegram.</span>` : '');
+      (num ? `<br><span style="color:var(--muted); font-size:12px;">Por la cuenta sale 1 cada 3-5 s: ${num} tardan unos ${Math.max(1, Math.ceil(num * 4 / 60))} min. Al terminar te llega el resumen por Telegram.</span>` : '');
     document.getElementById('cliDifEnviar').textContent = `Enviar a ${l.length}`;
     const man = document.getElementById('cliDifManual'); if(man){ man.style.display = num ? '' : 'none'; man.textContent = `📲 Manual (${num})`; }
     const todosCb = document.getElementById('cliDifTodos'); const cbs = document.querySelectorAll('.cliDifNivel');
@@ -10944,7 +10944,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, difusion con Win';
+const PANEL_VERSION = '6 dic, difusion rapida';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){

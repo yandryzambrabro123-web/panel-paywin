@@ -100,6 +100,7 @@ async function difundir({ texto, imagen, destinos, titulo }) {
       await new Promise((r) => setTimeout(r, 60));
     }
     const hayCuenta = cuenta && cuenta.estado().conectada;
+    if (hayCuenta) await cuenta.resolverLote(paraCuenta).catch((e) => console.error('Lote:', e.message));
     for (let i = 0; i < paraCuenta.length; i++) {
       const d = paraCuenta[i];
       if (!d.telefono && !d.tgUserId) { sinNumero.push(d); continue; }
@@ -109,7 +110,7 @@ async function difundir({ texto, imagen, destinos, titulo }) {
       else if (r.motivo === 'notg') { notg.push(d); if (d.id) marcar.set(d.id, { tgEstado: 'notg' }); }
       else if (r.motivo === 'frenada') { frenada = r.error; fallidos.push(...paraCuenta.slice(i)); break; }
       else fallidos.push(d);
-      if (i < paraCuenta.length - 1) await cuenta.pausaCuenta();
+      if (r.ok && i < paraCuenta.length - 1) await cuenta.pausaCuenta(); // sin pausa si no se mandó nada (no tiene Telegram)
     }
     if (marcar.size) {
       const ahora = new Date().toISOString();

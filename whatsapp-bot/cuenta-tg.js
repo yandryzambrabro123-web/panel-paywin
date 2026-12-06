@@ -128,6 +128,29 @@ async function buscarPorTelefono(telefono, nombre) {
   return (r.users && r.users[0]) || null;
 }
 
+// Busca a TODOS de una sola vez (un pedido a Telegram por cada 40 números, en vez de uno por cliente): así Telegram no
+// nos hace esperar minutos entre mensaje y mensaje. Pone tgUserId a los que tienen Telegram y marca resuelto a todos.
+async function resolverLote(destinos) {
+  if (!client) return;
+  const faltan = destinos.filter((d) => d.telefono); // también los que ya tienen tgUserId: así Telegram nos da su acceso en esta sesión
+  for (let i = 0; i < faltan.length; i += 40) {
+    const grupo = faltan.slice(i, i + 40);
+    const ids = grupo.map(() => BigInt(Math.floor(Math.random() * 1e12)));
+    let r = null;
+    for (let intento = 0; intento < 2 && !r; intento++) {
+      try {
+        r = await client.invoke(new Api.contacts.ImportContacts({ contacts: grupo.map((d, k) => new Api.InputPhoneContact({ clientId: ids[k], phone: telInternacional(d.telefono), firstName: String(d.nombre || 'Cliente').slice(0, 60), lastName: 'PAYWIN' })) }));
+      } catch (e) {
+        if (e.seconds && e.seconds <= 120 && intento === 0) await dormir((e.seconds + 2) * 1000);
+        else { console.error('Buscar en lote:', e.errorMessage || e.message); break; }
+      }
+    }
+    if (!r) continue; // esos se buscan uno por uno al mandar, como antes
+    const porCliente = new Map((r.imported || []).map((x) => [String(x.clientId), String(x.userId)]));
+    grupo.forEach((d, k) => { const u = porCliente.get(String(ids[k])); if (u) d.tgUserId = u; d.resuelto = true; });
+  }
+}
+
 // Manda a un cliente. Devuelve { ok:true, userId } | { ok:false, motivo:'notg'|'frenada'|'error', error }
 let mediaReusable = null;
 async function enviarA(dest, { texto, imagen }) {
@@ -137,7 +160,7 @@ async function enviarA(dest, { texto, imagen }) {
     let user = null;
     if (dest.tgUserId) user = await client.getInputEntity(Number(dest.tgUserId)).catch(() => null);
     if (!user) {
-      if (!dest.telefono) return { ok: false, motivo: 'notg' };
+      if (!dest.telefono || (dest.resuelto && !dest.tgUserId)) return { ok: false, motivo: 'notg' }; // ya se buscó en lote y no tiene Telegram
       const u = await buscarPorTelefono(dest.telefono, dest.nombre);
       if (!u) return { ok: false, motivo: 'notg' };
       user = u;
@@ -166,7 +189,7 @@ async function enviarA(dest, { texto, imagen }) {
   }
 }
 function empezarDifusion() { mediaReusable = null; }
-const pausaCuenta = () => dormir(15000 + Math.floor(Math.random() * 15000)); // 15 a 30 s
+const pausaCuenta = () => dormir(2500 + Math.floor(Math.random() * 2500)); // 2,5 a 5 s (ya no se busca uno por uno)
 
 function estado() {
   return { conectada: !!client, cuenta: yo, esperandoCodigo: !!pendiente, frenada };
@@ -229,4 +252,4 @@ function montar(app, helpers, { requireApiKey }) {
   });
 }
 
-module.exports = { montar, enviarA, empezarDifusion, pausaCuenta, estado, telInternacional };
+module.exports = { montar, enviarA, resolverLote, empezarDifusion, pausaCuenta, estado, telInternacional };
