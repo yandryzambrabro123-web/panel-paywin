@@ -1133,12 +1133,11 @@ function panelCerrarSesion(){
         if(j && j.error === 'no autorizado' && !avisado){
           avisado = true;
           const hoja = (String(input).match(/[?&]sheet=([^&]*)/) || [])[1] || '?';
-          // Recién entraste (menos de 2 min): el pase es nuevo, no puede estar vencido -> no te saca, solo avisa.
-          const reciente = Date.now() - Number(sessionStorage.getItem('panelLoginAt') || 0) < 120000;
-          if(reciente){ alert('El Google Sheet no aceptó el pase recién creado (hoja ' + decodeURIComponent(hoja) + ').\n\nMándale una captura de este aviso a Claude.'); return; }
-          panelCerrarSesion();
-          alert('Tu sesión venció. Vuelve a entrar con tu usuario y contraseña.');
-          location.reload();
+          // Ya NO se cierra la sesión sola (causaba el bucle de 'Tu sesión venció'): solo avisa con el detalle.
+          const pa = panelPase(); const vence = Number(String(pa).split('.')[0]) || 0;
+          const det = 'Hoja: ' + decodeURIComponent(hoja) + ' | Pase: ' + (pa ? ('sí, vence ' + (vence ? new Date(vence).toLocaleString() : '¿?') + ', largo ' + pa.length) : 'NO hay pase') + ' | URL lleva t: ' + (/[?&]t=/.test(String(input)) ? 'sí' : 'no');
+          console.warn('Sheet no autorizado:', det);
+          alert('El Google Sheet no aceptó el pase.'+'\n\n'+det+'\n\nMándale una captura de este aviso a Claude. Si no ves datos, toca Salir y vuelve a entrar.');
         }
       }).catch(()=>{}); }catch(e){} }).catch(()=>{});
     }
