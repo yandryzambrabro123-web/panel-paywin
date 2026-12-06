@@ -1061,6 +1061,7 @@
     <div class="nav-item" data-view="win" title="Win"><span class="nav-icon" data-ico="win"></span><span class="nav-label">Win</span></div>
     <div class="nav-item" data-view="inbox" title="Mensajes por mandar a mano" style="display:none;"><span class="nav-icon" data-ico="bandeja"></span><span class="nav-label">Por mandar</span><span class="nav-alert" id="navAlert-inbox" style="display:none;"></span></div>
     <div class="nav-item" data-view="clientes" title="Clientes"><span class="nav-icon" data-ico="miembros"></span><span class="nav-label">Clientes</span></div>
+    <div class="nav-item" data-view="agencias" title="Agencias"><span class="nav-icon" data-ico="agencias"></span><span class="nav-label">Agencias</span></div>
     <div class="nav-item" data-view="freeBets" title="Gratis"><span class="nav-icon" data-ico="gratis"></span><span class="nav-label">Gratis</span></div>
     <div class="nav-item" data-view="ganadas" title="Apuestas ganadas"><span class="nav-icon" data-ico="ganadas"></span><span class="nav-label">Ganadas</span></div>
     <div class="nav-item" data-view="stakes" title="Stakes"><span class="nav-icon" data-ico="stakes"></span><span class="nav-label">Stakes</span></div>
@@ -1152,7 +1153,7 @@ function maskPhone(phone){
   if(digits.length <= 2) return '*'.repeat(digits.length);
   return '*'.repeat(digits.length-2) + digits.slice(-2);
 }
-const SHEET_NAMES = { vips: 'VIPs', freeBets: 'ApuestasGratis', vipBets: 'ApuestasVIP', liveBets: 'ApuestasLive', stakes: 'Stakes', stakeSales: 'VentaStakes', stakeSections: 'SeccionesStakes', gifts: 'Regalitos', financeMovements: 'CuadreMovimientos', winOutbox: 'WinBandeja', winReminders: 'WinRecordatorios', winMemory: 'WinMemoria', winTemplates: 'WinPlantillas', winDifusion: 'WinDifusion', winGanadas: 'WinGanadasGuardadas', payReservadas: 'PayReservadas', clientes: 'Clientes' };
+const SHEET_NAMES = { vips: 'VIPs', freeBets: 'ApuestasGratis', vipBets: 'ApuestasVIP', liveBets: 'ApuestasLive', stakes: 'Stakes', stakeSales: 'VentaStakes', stakeSections: 'SeccionesStakes', gifts: 'Regalitos', financeMovements: 'CuadreMovimientos', winOutbox: 'WinBandeja', winReminders: 'WinRecordatorios', winMemory: 'WinMemoria', winTemplates: 'WinPlantillas', winDifusion: 'WinDifusion', winGanadas: 'WinGanadasGuardadas', payReservadas: 'PayReservadas', clientes: 'Clientes', agencias: 'Agencias', agenciaComisiones: 'AgenciaComisiones' };
 
 // ---------- Corte del panel (25-oct-2026, 7:20am Ecuador) ----------
 // El panel NO muestra lo que se registró antes de este momento en estas listas (miembros VIP,
@@ -1195,7 +1196,7 @@ const FINANCE_DAILY_NOTE_PREFIX = 'Saldo inicial del día';
 const FINANCE_LATEST_BASE = {};
 
 let state = {
-  vips: [], freeBets: [], vipBets: [], liveBets: [], stakes: [], stakeSales: [], stakeSections: [], gifts: [], financeMovements: [], winOutbox: [], novedades: [], winReminders: [], winMemory: [], winTemplates: [], winDifusion: [], winGanadas: [], payReservadas: [], clientes: [], vipSearch: {}, stakeSectionId: '', failedKeys: [], financeAccountFilter: '',
+  vips: [], freeBets: [], vipBets: [], liveBets: [], stakes: [], stakeSales: [], stakeSections: [], gifts: [], financeMovements: [], winOutbox: [], novedades: [], winReminders: [], winMemory: [], winTemplates: [], winDifusion: [], winGanadas: [], payReservadas: [], clientes: [], agencias: [], agenciaComisiones: [], vipSearch: {}, stakeSectionId: '', failedKeys: [], financeAccountFilter: '',
   view: 'dashboard', loaded: false, syncError: false, role: 'admin',
   filters: { vips:{from:'',to:''}, freeBets:{from:'',to:''}, vipBets:{from:'',to:''}, liveBets:{from:'',to:''}, stakes:{from:'',to:''}, gifts:{from:'',to:''}, financeMovements:{from:'',to:''} }
 };
@@ -1259,6 +1260,15 @@ function coerceRow(key, row){
   }
   if(key === 'winGanadas'){
     return { id:String(row.id||''), date:String(row.date||'').slice(0,10), caption:String(row.caption||''), imageUrl:String(row.imageUrl||''), grupos:String(row.grupos||''), status:row.status||'pendiente', publishedAt:String(row.publishedAt||'') };
+  }
+  if(key === 'agencias'){
+    return { id:String(row.id||''), nombre:String(row.nombre||''), codigo:String(row.codigo||''), propietario:String(row.propietario||''), telefono:String(row.telefono||''), casa:String(row.casa||'Los dos'), notas:String(row.notas||''), createdAt:String(row.createdAt||''), updatedAt:String(row.updatedAt||'') };
+  }
+  if(key === 'agenciaComisiones'){
+    // el Sheets puede convertir "2026-11" en fecha: se deja siempre como AAAA-MM
+    let mes = String(row.mes||'');
+    if(!/^\d{4}-\d{2}$/.test(mes)){ const d = new Date(mes); if(!isNaN(d)) mes = new Date(d.getTime() - 5*3600e3).toISOString().slice(0,7); }
+    return { id:String(row.id||''), agenciaId:String(row.agenciaId||''), mes: mes.slice(0,7), parley:Number(row.parley)||0, casino:Number(row.casino)||0, notas:String(row.notas||''), updatedAt:String(row.updatedAt||'') };
   }
   if(key === 'clientes'){
     return { id:String(row.id||''), nombre:String(row.nombre||''), telefono:String(row.telefono||''), cedula:String(row.cedula||''), ciudad:String(row.ciudad||''), telegramId:String(row.telegramId||''), telegramUser:String(row.telegramUser||''), montoMax:Number(row.montoMax)||0, ultimaRecarga:String(row.ultimaRecarga||'').slice(0,10), notas:String(row.notas||''), origen:String(row.origen||'manual'), createdAt:String(row.createdAt||''), updatedAt:String(row.updatedAt||'') };
@@ -1571,6 +1581,7 @@ const NAV_ICON_PATHS = {
   ventas:'<path d="M3.5 4.5h2.4l2 10h9.6l2-7.5H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/>',
   regalitos:'<rect x="3.5" y="9" width="17" height="11" rx="2"/><path d="M12 9v11M3.5 13.5h17"/><path d="M12 9c-2.6 0-4.6-1-4.6-2.9a1.9 1.9 0 0 1 3.5-.9C11.7 6.3 12 9 12 9zm0 0c2.6 0 4.6-1 4.6-2.9a1.9 1.9 0 0 0-3.5-.9C12.3 6.3 12 9 12 9z"/>',
   cuadre:'<path d="M3.5 9.5L12 4l8.5 5.5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17"/>',
+  agencias:'<path d="M3.5 20.5h17M6 20.5V8l6-4 6 4v12.5"/><path d="M9.5 10.5h1M13.5 10.5h1M9.5 14h1M13.5 14h1M10.5 20.5v-3h3v3"/>',
   salir:'<path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 8l4 4-4 4M19 12H9"/>',
   bandeja:'<path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/><path d="M4 13h4.5l1 2.5h5l1-2.5H20"/>',
   agenda:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17M8.5 14.5h2M13.5 14.5h2"/>',
@@ -3701,7 +3712,6 @@ function renderWin(){
           <div class="win-qg-t">Apuestas</div>
           <div class="win-qrow">
             <button class="win-quick-btn" id="winQuickApuestaGratisBtn" type="button">${winIcon('trofeo')}<span>Apuesta gratis</span></button>
-            <button class="win-quick-btn" id="winQuickApuestaLiveBtn" type="button">${winIcon('trofeo')}<span>Apuesta live</span></button>
             <button class="win-quick-btn" id="winQuickGanadaBtn" type="button">${winIcon('trofeo')}<span>Apuesta ganada</span></button>
           </div>
         </div>
@@ -3775,7 +3785,7 @@ function renderWin(){
   document.getElementById('winQuickStakeBtn').onclick = ()=>{ playWinSfx('action'); openStakePagoUploadModal(); };
   if(document.getElementById('winQuickApuestaVipBtn')) document.getElementById('winQuickApuestaVipBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['VIP'], WIN_FIJO.vip); };
   document.getElementById('winQuickApuestaGratisBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['Gratis 1','Gratis 2','Gratis 3'], WIN_FIJO.gratis); };
-  document.getElementById('winQuickApuestaLiveBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['Gratis 1','Gratis 2','Gratis 3'], WIN_FIJO.live); };
+  if(document.getElementById('winQuickApuestaLiveBtn')) document.getElementById('winQuickApuestaLiveBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['Gratis 1','Gratis 2','Gratis 3'], WIN_FIJO.live); };
   document.getElementById('winQuickGanadaBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('ganada',''); };
   document.getElementById('winQuickPartidosBtn').onclick = ()=>{ playWinSfx('action'); openPartidosDiaModal(); };
   if(document.getElementById('winQuickRegalitoBtn')) document.getElementById('winQuickRegalitoBtn').onclick = ()=>{ playWinSfx('action'); openRegalitoDiaModal(); };
@@ -10125,6 +10135,424 @@ function openClientesDifusion(){
   };
 }
 
+/* ---------- AGENCIAS (operador 1X2 MASPARLEY, dic-2026) ----------
+   Agencias que trabajan con el operador PAYWIN + sus comisiones de cada mes (Más Parley y Casino por
+   separado). Comparativo entre agencias y reporte (imagen + texto) para mandarle a cada agencia.
+   Hojas: "Agencias" y "AgenciaComisiones" (una fila por agencia y mes; id fijo <agencia>_<mes>, así
+   registrar dos veces el mismo mes lo corrige en vez de duplicarlo). */
+const AG_CASAS = ['Más Parley', 'Casino', 'Los dos'];
+const AG_MES_C = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const AG_MES_L = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const agEsc = (s)=>String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const agMoney = (n)=>'$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+function agMesLabel(m, largo){ const p = String(m || '').split('-').map(Number); if(!p[0] || !p[1]) return String(m || '-'); return (largo ? AG_MES_L : AG_MES_C)[p[1]-1] + ' ' + p[0]; }
+function agMesMas(m, d){ let [y, mm] = String(m).split('-').map(Number); mm += d; while(mm < 1){ mm += 12; y--; } while(mm > 12){ mm -= 12; y++; } return y + '-' + String(mm).padStart(2, '0'); }
+function agMesActual(){ return winGanFechaMas(0).slice(0, 7); }
+function agTotal(c){ return (Number(c && c.parley) || 0) + (Number(c && c.casino) || 0); }
+function agComisiones(agId){ return state.agenciaComisiones.filter(c=>c.agenciaId === agId).sort((a, b)=>a.mes.localeCompare(b.mes)); }
+function agDeMes(agId, mes){ return state.agenciaComisiones.find(c=>c.agenciaId === agId && c.mes === mes) || null; }
+function agMeses(){ return Array.from(new Set(state.agenciaComisiones.map(c=>c.mes).filter(Boolean))).sort(); }
+function agCambio(a, b){ return b ? Math.round((a - b) * 100 / b) : null; }
+function agCambioHTML(p){
+  if(p == null) return '<span style="color:var(--muted);">—</span>';
+  const c = p > 0 ? '#43D9A0' : p < 0 ? '#FF8A8E' : 'var(--muted)';
+  return `<span style="color:${c}; font-weight:600; white-space:nowrap;">${p > 0 ? '▲ +' : p < 0 ? '▼ ' : '= '}${p}%</span>`;
+}
+function agUsaParley(a){ return !a || a.casa !== 'Casino'; }
+function agUsaCasino(a){ return !a || a.casa !== 'Más Parley'; }
+const agInp = 'height:37px; padding:0 10px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--text);';
+
+function renderAgencias(){
+  state.agTab = state.agTab || 'lista';
+  const ags = state.agencias.slice().sort((a, b)=>String(a.nombre).localeCompare(String(b.nombre)));
+  const tab = (id, t)=>`<button type="button" class="btn ${state.agTab === id ? '' : 'secondary'} small" data-agtab="${id}">${t}</button>`;
+  document.getElementById('main').innerHTML = `
+    <div class="toolbar">
+      <div>
+        <div class="page-title">Agencias</div>
+        <div class="page-sub">${ags.length} agencia${ags.length === 1 ? '' : 's'} con el operador PAYWIN · 1X2 MASPARLEY</div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn" id="agNuevaBtn">+ Nueva agencia</button>
+        <button class="btn" id="agMesBtn">Registrar comisiones del mes</button>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; margin:4px 0 14px;">${tab('lista', 'Agencias')}${tab('comparativo', 'Comparativo')}</div>
+    <div id="agCuerpo"></div>`;
+  document.querySelectorAll('[data-agtab]').forEach(el=>el.onclick = ()=>{ state.agTab = el.dataset.agtab; renderAgencias(); });
+  document.getElementById('agNuevaBtn').onclick = ()=>openAgenciaForm(null);
+  document.getElementById('agMesBtn').onclick = ()=>openAgComisionesMes();
+  if(state.agTab === 'comparativo') renderAgComparativo(ags); else renderAgLista(ags);
+}
+
+function renderAgLista(ags){
+  const el = document.getElementById('agCuerpo');
+  if(!ags.length){ el.innerHTML = '<div class="card"><div class="empty">Aún no hay agencias. Toca "+ Nueva agencia" para registrar la primera.</div></div>'; return; }
+  el.innerHTML = `<div class="card" style="overflow-x:auto;"><table><thead><tr><th>Agencia</th><th>Propietario</th><th>Casa</th><th>Última comisión</th><th>vs mes anterior</th><th></th></tr></thead><tbody>
+    ${ags.map(a=>{
+      const cs = agComisiones(a.id), u = cs[cs.length - 1];
+      const ant = u ? agDeMes(a.id, agMesMas(u.mes, -1)) : null;
+      return `<tr>
+        <td><b>${agEsc(a.nombre || '-')}</b><div style="font-size:11px; color:var(--muted);">ID ${agEsc(a.codigo || '-')}</div></td>
+        <td>${agEsc(a.propietario || '-')}${a.telefono ? `<div style="font-size:11px; color:var(--muted);">${agEsc(a.telefono)}</div>` : ''}</td>
+        <td>${agEsc(a.casa || '-')}</td>
+        <td class="mono">${u ? `<b>${agMoney(agTotal(u))}</b><div style="font-size:11px; color:var(--muted);">${agMesLabel(u.mes, true)} · ${cs.length} mes${cs.length === 1 ? '' : 'es'}</div>` : '<span style="color:var(--muted);">Sin registrar</span>'}</td>
+        <td>${u ? agCambioHTML(ant ? agCambio(agTotal(u), agTotal(ant)) : null) : ''}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn secondary small" data-agcom="${agEsc(a.id)}">Comisiones</button>
+          <button class="btn small" data-agrep="${agEsc(a.id)}">Reporte</button>
+          <button class="btn secondary small" data-agedit="${agEsc(a.id)}">Editar</button>
+          <button class="btn secondary small" data-agdel="${agEsc(a.id)}" title="Borrar">🗑</button>
+        </td></tr>`;
+    }).join('')}
+  </tbody></table></div>`;
+  el.querySelectorAll('[data-agcom]').forEach(b=>b.onclick = ()=>openAgHistorial(b.dataset.agcom));
+  el.querySelectorAll('[data-agrep]').forEach(b=>b.onclick = ()=>openAgReporte(b.dataset.agrep));
+  el.querySelectorAll('[data-agedit]').forEach(b=>b.onclick = ()=>openAgenciaForm(b.dataset.agedit));
+  el.querySelectorAll('[data-agdel]').forEach(b=>b.onclick = ()=>borrarAgencia(b.dataset.agdel));
+}
+
+function renderAgComparativo(ags){
+  const el = document.getElementById('agCuerpo');
+  const meses = agMeses();
+  if(!meses.length){ el.innerHTML = '<div class="card"><div class="empty">Todavía no hay comisiones registradas. Usa "Registrar comisiones del mes".</div></div>'; return; }
+  if(!state.agMes || !meses.includes(state.agMes)) state.agMes = meses[meses.length - 1];
+  const mes = state.agMes, ant = agMesMas(mes, -1);
+  const sumMes = (m)=>state.agenciaComisiones.filter(c=>c.mes === m).reduce((s, c)=>s + agTotal(c), 0);
+  const tot = sumMes(mes), totAnt = sumMes(ant);
+  const filas = ags.map(a=>{ const c = agDeMes(a.id, mes), p = agDeMes(a.id, ant); return { a, v: c ? agTotal(c) : 0, tiene: !!c, prev: p ? agTotal(p) : 0, tienePrev: !!p, parley: c ? Number(c.parley) || 0 : 0, casino: c ? Number(c.casino) || 0 : 0 }; }).sort((x, y)=>y.v - x.v);
+  const max = Math.max(1, ...filas.map(f=>f.v));
+  const conCom = filas.filter(f=>f.tiene).length;
+  const tParley = filas.reduce((s, f)=>s + f.parley, 0), tCasino = filas.reduce((s, f)=>s + f.casino, 0);
+  // tendencia: total de todas las agencias, últimos 12 meses
+  const ult = meses[meses.length - 1], ser = []; for(let i = 11; i >= 0; i--) ser.push(agMesMas(ult, -i));
+  const serie = ser.filter(m=>m >= meses[0]).map(m=>({ m, v: sumMes(m) })), maxS = Math.max(1, ...serie.map(s=>s.v));
+  // matriz: últimos 6 meses por agencia
+  const m6 = []; for(let i = 5; i >= 0; i--){ const m = agMesMas(mes, -i); if(m >= meses[0]) m6.push(m); }
+  const kpi = (l, v, s)=>`<div class="card" style="flex:1; min-width:170px; margin:0;"><div style="font-size:12px; color:var(--muted);">${l}</div><div class="mono" style="font-size:24px; font-weight:700; margin:4px 0;">${v}</div><div style="font-size:12px;">${s}</div></div>`;
+  el.innerHTML = `
+    <div style="display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap;">
+      <label style="font-size:13px; color:var(--muted);">Mes</label>
+      <select id="agMesSel" style="${agInp}">${meses.slice().reverse().map(m=>`<option value="${m}" ${m === mes ? 'selected' : ''}>${agMesLabel(m, true)}</option>`).join('')}</select>
+    </div>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+      ${kpi('Total del mes (todas)', agMoney(tot), agCambioHTML(totAnt ? agCambio(tot, totAnt) : null) + ' <span style="color:var(--muted);">vs ' + agMesLabel(ant) + '</span>')}
+      ${kpi('Más Parley / Casino', agMoney(tParley), '<span style="color:var(--muted);">Casino: ' + agMoney(tCasino) + '</span>')}
+      ${kpi('Agencias con comisión', conCom + ' de ' + ags.length, filas[0] && filas[0].tiene ? '<span style="color:var(--muted);">🏆 ' + agEsc(filas[0].a.nombre) + '</span>' : '')}
+    </div>
+    <div class="card" style="overflow-x:auto;">
+      <div class="card-title">Ranking de ${agMesLabel(mes, true)}</div>
+      <table><thead><tr><th>#</th><th>Agencia</th><th>${agMesLabel(mes)}</th><th>${agMesLabel(ant)}</th><th>Cambio</th><th style="width:34%;"></th></tr></thead><tbody>
+      ${filas.map((f, i)=>`<tr>
+        <td class="mono">${i + 1}</td>
+        <td><b>${agEsc(f.a.nombre)}</b></td>
+        <td class="mono"><b>${f.tiene ? agMoney(f.v) : '—'}</b></td>
+        <td class="mono" style="color:var(--muted);">${f.tienePrev ? agMoney(f.prev) : '—'}</td>
+        <td>${f.tiene && f.tienePrev ? agCambioHTML(agCambio(f.v, f.prev)) : '<span style="color:var(--muted);">—</span>'}</td>
+        <td><div title="${agEsc(f.a.nombre)}: ${agMoney(f.v)}" style="height:14px; padding:6px 0; cursor:default;"><div style="height:14px; width:${f.v ? Math.max(2, f.v * 100 / max) : 0}%; background:linear-gradient(90deg,#B98A3E,#E6C068); border-radius:0 4px 4px 0;"></div></div></td>
+      </tr>`).join('')}
+      </tbody></table>
+    </div>
+    <div class="card">
+      <div class="card-title">Total de todas las agencias por mes</div>
+      <div style="display:flex; align-items:flex-end; gap:6px; height:180px; padding-top:22px;">
+        ${serie.map((s, i)=>`<div title="${agMesLabel(s.m, true)}: ${agMoney(s.v)}" style="flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; cursor:default;">
+          ${(i === serie.length - 1 || s.v === maxS) && s.v ? `<div class="mono" style="font-size:11px; margin-bottom:4px; white-space:nowrap;">${agMoney(s.v)}</div>` : ''}
+          <div style="width:70%; max-width:46px; height:${s.v ? Math.max(2, s.v * 100 / maxS) : 0}%; background:${s.m === mes ? '#E6C068' : '#8C6E3A'}; border-radius:4px 4px 0 0;"></div>
+          <div style="font-size:11px; color:var(--muted); margin-top:6px;">${agMesLabel(s.m).replace(/ \d+$/, '')}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+    <div class="card" style="overflow-x:auto;">
+      <div class="card-title">Comparativo por agencia (últimos ${m6.length} meses)</div>
+      <table><thead><tr><th>Agencia</th>${m6.map(m=>`<th>${agMesLabel(m)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+      ${ags.map(a=>{ let s = 0; const celdas = m6.map(m=>{ const c = agDeMes(a.id, m); if(c) s += agTotal(c); return `<td class="mono">${c ? agMoney(agTotal(c)) : '<span style="color:var(--muted);">—</span>'}</td>`; }).join(''); return `<tr><td><b>${agEsc(a.nombre)}</b></td>${celdas}<td class="mono"><b>${agMoney(s)}</b></td></tr>`; }).join('')}
+      </tbody></table>
+    </div>`;
+  document.getElementById('agMesSel').onchange = (e)=>{ state.agMes = e.target.value; renderAgencias(); };
+}
+
+function openAgenciaForm(editId){
+  const a = editId ? state.agencias.find(x=>x.id === editId) : null;
+  const v = (k)=>agEsc(a ? a[k] || '' : '');
+  openModal(`
+    <h3>${a ? 'Editar agencia' : 'Nueva agencia'}</h3>
+    <div class="field"><label>Nombre de la agencia</label><input id="ag-nombre" value="${v('nombre')}"></div>
+    <div class="field"><label>ID de la agencia</label><input id="ag-codigo" value="${v('codigo')}"></div>
+    <div class="field"><label>Nombre del propietario</label><input id="ag-prop" value="${v('propietario')}"></div>
+    <div class="field"><label>Teléfono del propietario (WhatsApp, para mandarle el reporte)</label><input id="ag-tel" inputmode="tel" placeholder="0999999999" value="${v('telefono')}"></div>
+    <div class="field"><label>Casa</label><select id="ag-casa">${AG_CASAS.map(c=>`<option ${(a ? a.casa : 'Los dos') === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div class="field"><label>Notas</label><textarea id="ag-notas">${v('notas')}</textarea></div>
+    <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn" id="ag-guardar">Guardar</button></div>`);
+  document.getElementById('ag-guardar').onclick = async ()=>{
+    const nombre = document.getElementById('ag-nombre').value.trim();
+    if(!nombre) return alert('Ponle el nombre de la agencia.');
+    const data = { nombre, codigo: document.getElementById('ag-codigo').value.trim(), propietario: document.getElementById('ag-prop').value.trim(), telefono: document.getElementById('ag-tel').value.trim(), casa: document.getElementById('ag-casa').value, notas: document.getElementById('ag-notas').value.trim(), updatedAt: new Date().toISOString() };
+    if(a) Object.assign(a, data); else state.agencias.push(Object.assign({ id: uid(), createdAt: new Date().toISOString() }, data));
+    closeModal(); render();
+    await persist('agencias');
+  };
+}
+
+async function borrarAgencia(id){
+  const a = state.agencias.find(x=>x.id === id); if(!a) return;
+  const cs = agComisiones(id);
+  if(!confirm(`¿Borrar la agencia ${a.nombre}${cs.length ? ` y sus ${cs.length} mes(es) de comisiones` : ''}?\n\nNo se puede deshacer.`)) return;
+  state.agencias = state.agencias.filter(x=>x.id !== id);
+  state.agenciaComisiones = state.agenciaComisiones.filter(c=>c.agenciaId !== id);
+  render();
+  await persist('agencias', { deletedIds:[id] });
+  if(cs.length) await persist('agenciaComisiones', { deletedIds: cs.map(c=>c.id) });
+}
+
+// Guarda (o corrige) la comisión de una agencia en un mes.
+function agPonerComision(agId, mes, parley, casino, notas){
+  const id = agId + '_' + mes, ya = state.agenciaComisiones.find(c=>c.id === id);
+  const data = { id, agenciaId: agId, mes, parley: Number(parley) || 0, casino: Number(casino) || 0, notas: notas || (ya ? ya.notas : ''), updatedAt: new Date().toISOString() };
+  if(ya) Object.assign(ya, data); else state.agenciaComisiones.push(data);
+}
+
+function openAgComisionesMes(){
+  const ags = state.agencias.slice().sort((a, b)=>String(a.nombre).localeCompare(String(b.nombre)));
+  if(!ags.length) return alert('Primero registra al menos una agencia.');
+  const mes0 = agMesMas(agMesActual(), -1);
+  openModal(`
+    <h3>Comisiones del mes</h3>
+    <div class="field"><label>Mes</label><input type="month" id="agm-mes" value="${mes0}"></div>
+    <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">Llena lo de cada agencia. Lo que dejes vacío no se toca. Si el mes ya tenía datos, se corrigen.</div>
+    <div id="agm-filas" style="max-height:52vh; overflow:auto;"></div>
+    <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn" id="agm-guardar">Guardar</button></div>`);
+  const pintar = ()=>{
+    const mes = document.getElementById('agm-mes').value;
+    document.getElementById('agm-filas').innerHTML = `<table><thead><tr><th>Agencia</th><th>Más Parley</th><th>Casino</th></tr></thead><tbody>${ags.map(a=>{ const c = agDeMes(a.id, mes); return `<tr>
+      <td><b>${agEsc(a.nombre)}</b><div style="font-size:11px; color:var(--muted);">${agEsc(a.casa || '')}</div></td>
+      <td>${agUsaParley(a) ? `<input type="number" step="0.01" min="0" data-agp="${agEsc(a.id)}" value="${c && c.parley ? c.parley : ''}" placeholder="0.00" style="${agInp} width:110px;">` : '<span style="color:var(--muted);">—</span>'}</td>
+      <td>${agUsaCasino(a) ? `<input type="number" step="0.01" min="0" data-agc="${agEsc(a.id)}" value="${c && c.casino ? c.casino : ''}" placeholder="0.00" style="${agInp} width:110px;">` : '<span style="color:var(--muted);">—</span>'}</td>
+    </tr>`; }).join('')}</tbody></table>`;
+  };
+  document.getElementById('agm-mes').onchange = pintar; pintar();
+  document.getElementById('agm-guardar').onclick = async ()=>{
+    const mes = document.getElementById('agm-mes').value;
+    if(!/^\d{4}-\d{2}$/.test(mes)) return alert('Elige el mes.');
+    let n = 0;
+    ags.forEach(a=>{
+      const p = document.querySelector(`[data-agp="${a.id}"]`), c = document.querySelector(`[data-agc="${a.id}"]`);
+      const pv = p ? p.value.trim() : '', cv = c ? c.value.trim() : '';
+      if(pv === '' && cv === '') return;
+      const ya = agDeMes(a.id, mes);
+      agPonerComision(a.id, mes, pv === '' ? (ya ? ya.parley : 0) : pv, cv === '' ? (ya ? ya.casino : 0) : cv);
+      n++;
+    });
+    if(!n) return alert('No escribiste ningún monto.');
+    closeModal(); render();
+    await persist('agenciaComisiones');
+  };
+}
+
+function openAgHistorial(agId){
+  const a = state.agencias.find(x=>x.id === agId); if(!a) return;
+  const pintar = ()=>{
+    const cs = agComisiones(agId).slice().reverse();
+    openModal(`
+      <h3>Comisiones · ${agEsc(a.nombre)}</h3>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-bottom:12px;">
+        <div class="field" style="margin:0;"><label>Mes</label><input type="month" id="agh-mes" value="${agMesMas(agMesActual(), -1)}" style="${agInp}"></div>
+        ${agUsaParley(a) ? `<div class="field" style="margin:0;"><label>Más Parley</label><input type="number" step="0.01" min="0" id="agh-p" style="${agInp} width:110px;"></div>` : ''}
+        ${agUsaCasino(a) ? `<div class="field" style="margin:0;"><label>Casino</label><input type="number" step="0.01" min="0" id="agh-c" style="${agInp} width:110px;"></div>` : ''}
+        <button class="btn" id="agh-guardar" style="height:37px;">Guardar mes</button>
+      </div>
+      <div style="max-height:46vh; overflow:auto;">${cs.length ? `<table><thead><tr><th>Mes</th>${agUsaParley(a) ? '<th>Más Parley</th>' : ''}${agUsaCasino(a) ? '<th>Casino</th>' : ''}<th>Total</th><th>Cambio</th><th></th></tr></thead><tbody>
+        ${cs.map(c=>{ const p = agDeMes(agId, agMesMas(c.mes, -1)); return `<tr><td>${agMesLabel(c.mes, true)}</td>${agUsaParley(a) ? `<td class="mono">${agMoney(c.parley)}</td>` : ''}${agUsaCasino(a) ? `<td class="mono">${agMoney(c.casino)}</td>` : ''}<td class="mono"><b>${agMoney(agTotal(c))}</b></td><td>${agCambioHTML(p ? agCambio(agTotal(c), agTotal(p)) : null)}</td>
+          <td style="white-space:nowrap;"><button class="btn secondary small" data-aghe="${c.mes}">Editar</button> <button class="btn secondary small" data-aghd="${agEsc(c.id)}">🗑</button></td></tr>`; }).join('')}
+      </tbody></table>` : '<div class="empty">Sin comisiones registradas.</div>'}</div>
+      <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Cerrar</button><button class="btn" id="agh-rep">Reporte</button></div>`);
+    const llenar = (mes)=>{ const c = agDeMes(agId, mes); document.getElementById('agh-mes').value = mes; const p = document.getElementById('agh-p'), k = document.getElementById('agh-c'); if(p) p.value = c && c.parley ? c.parley : ''; if(k) k.value = c && c.casino ? c.casino : ''; };
+    document.getElementById('agh-mes').onchange = (e)=>llenar(e.target.value);
+    llenar(document.getElementById('agh-mes').value);
+    document.querySelectorAll('[data-aghe]').forEach(b=>b.onclick = ()=>llenar(b.dataset.aghe));
+    document.querySelectorAll('[data-aghd]').forEach(b=>b.onclick = async ()=>{
+      const c = state.agenciaComisiones.find(x=>x.id === b.dataset.aghd); if(!c) return;
+      if(!confirm(`¿Borrar la comisión de ${agMesLabel(c.mes, true)}?`)) return;
+      state.agenciaComisiones = state.agenciaComisiones.filter(x=>x.id !== c.id);
+      pintar(); render();
+      await persist('agenciaComisiones', { deletedIds:[c.id] });
+    });
+    document.getElementById('agh-guardar').onclick = async ()=>{
+      const mes = document.getElementById('agh-mes').value;
+      if(!/^\d{4}-\d{2}$/.test(mes)) return alert('Elige el mes.');
+      const p = document.getElementById('agh-p'), k = document.getElementById('agh-c');
+      if((!p || p.value === '') && (!k || k.value === '')) return alert('Escribe el monto.');
+      agPonerComision(agId, mes, p ? p.value : 0, k ? k.value : 0);
+      pintar(); render();
+      await persist('agenciaComisiones');
+    };
+    document.getElementById('agh-rep').onclick = ()=>openAgReporte(agId);
+  };
+  pintar();
+}
+
+/* ----- Reporte para la agencia: imagen (para mandar por WhatsApp) + texto ----- */
+function agDatosReporte(agId, periodo){
+  const todas = agComisiones(agId);
+  if(!todas.length) return null;
+  const ult = todas[todas.length - 1].mes;
+  const filas = periodo === 'ultimo' ? [todas[todas.length - 1]] : periodo === '3' ? todas.filter(c=>c.mes >= agMesMas(ult, -2)) : todas;
+  const total = filas.reduce((s, c)=>s + agTotal(c), 0);
+  const mejor = filas.reduce((m, c)=>!m || agTotal(c) > agTotal(m) ? c : m, null);
+  const ant = agDeMes(agId, agMesMas(ult, -1));
+  const conParley = filas.some(c=>Number(c.parley)), conCasino = filas.some(c=>Number(c.casino));
+  const texto = filas.length === 1 ? agMesLabel(filas[0].mes, true) : agMesLabel(filas[0].mes, true) + ' – ' + agMesLabel(filas[filas.length - 1].mes, true);
+  return { filas, total, promedio: total / filas.length, mejor, ult, ant, conParley, conCasino, periodoTxt: texto };
+}
+
+function agTextoReporte(a, d, periodo){
+  const L = [];
+  L.push('📊 *REPORTE DE COMISIONES*');
+  L.push(`🏢 *${a.nombre}*${a.codigo ? ' (ID ' + a.codigo + ')' : ''}`);
+  L.push(`🗓️ ${d.periodoTxt}`);
+  L.push('');
+  d.filas.forEach(c=>{
+    const det = d.conParley && d.conCasino ? ` (Más Parley ${agMoney(c.parley)} · Casino ${agMoney(c.casino)})` : '';
+    L.push(`• ${agMesLabel(c.mes, true)}: *${agMoney(agTotal(c))}*${det}`);
+  });
+  L.push('');
+  if(periodo === 'ultimo'){
+    const p = d.ant ? agCambio(agTotal(d.filas[0]), agTotal(d.ant)) : null;
+    if(p != null) L.push(`${p >= 0 ? '📈' : '📉'} vs ${agMesLabel(d.ant.mes, true)}: *${p > 0 ? '+' : ''}${p}%*`);
+  } else {
+    L.push(`💰 *Total: ${agMoney(d.total)}*`);
+    L.push(`📈 Promedio mensual: *${agMoney(d.promedio)}*`);
+    if(d.filas.length > 1) L.push(`🏆 Mejor mes: *${agMesLabel(d.mejor.mes, true)}* (${agMoney(agTotal(d.mejor))})`);
+  }
+  L.push('');
+  L.push('Gracias por trabajar con *PAYWIN* 🤝🔥');
+  return L.join('\n');
+}
+
+async function agImagenReporte(a, d, periodo){
+  try{ await document.fonts.load('700 40px Sora'); await document.fonts.load('600 20px Sora'); }catch(e){}
+  const F = (w, s)=>`${w} ${s}px Sora, "Segoe UI", system-ui, sans-serif`;
+  const W = 1080, filas = d.filas, rowH = 52;
+  const conGraf = filas.length >= 2;
+  const yTabla = conGraf ? 960 : 680;
+  const H = Math.max(1350, yTabla + 70 + filas.length * rowH + 150);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  const oro = x.createLinearGradient(0, 0, W, 0); oro.addColorStop(0, '#B98A3E'); oro.addColorStop(0.5, '#F3D98B'); oro.addColorStop(1, '#B98A3E');
+  x.fillStyle = '#07080B'; x.fillRect(0, 0, W, H);
+  const glow = x.createRadialGradient(W / 2, 0, 50, W / 2, 0, 700); glow.addColorStop(0, 'rgba(230,192,104,.16)'); glow.addColorStop(1, 'rgba(230,192,104,0)');
+  x.fillStyle = glow; x.fillRect(0, 0, W, 700);
+  x.strokeStyle = 'rgba(230,192,104,.45)'; x.lineWidth = 2; x.beginPath(); x.roundRect(30, 30, W - 60, H - 60, 28); x.stroke();
+  x.textAlign = 'center';
+  x.fillStyle = oro; x.font = F(700, 76); x.fillText('PAYWIN', W / 2, 140);
+  x.fillStyle = '#C9B48A'; x.font = F(600, 22); x.fillText('O P E R A D O R   ·   1 X 2   M A S P A R L E Y', W / 2, 182);
+  x.fillStyle = oro; x.fillRect(W / 2 - 160, 214, 320, 2);
+  x.fillStyle = '#FFFFFF'; x.font = F(700, 34); x.fillText('REPORTE DE COMISIONES', W / 2, 272);
+  x.fillStyle = '#B9AD95'; x.font = F(500, 24); x.fillText(d.periodoTxt, W / 2, 310);
+  // agencia
+  x.fillStyle = 'rgba(255,255,255,.04)'; x.beginPath(); x.roundRect(80, 345, W - 160, 120, 20); x.fill();
+  x.fillStyle = '#FFFFFF'; x.font = F(700, 40); x.fillText(a.nombre.length > 34 ? a.nombre.slice(0, 33) + '…' : a.nombre, W / 2, 400);
+  x.fillStyle = '#B9AD95'; x.font = F(500, 22);
+  x.fillText([a.propietario ? 'Propietario: ' + a.propietario : '', a.codigo ? 'ID ' + a.codigo : '', a.casa || ''].filter(Boolean).join('   ·   '), W / 2, 442);
+  // KPIs
+  const kp = periodo === 'ultimo'
+    ? [['COMISIÓN DEL MES', agMoney(d.total)], ['VS MES ANTERIOR', d.ant ? ((p)=>(p > 0 ? '+' : '') + p + '%')(agCambio(d.total, agTotal(d.ant))) : '—'], ['MES', agMesLabel(d.filas[0].mes).toUpperCase()]]
+    : [['TOTAL', agMoney(d.total)], ['PROMEDIO MENSUAL', agMoney(d.promedio)], ['MEJOR MES', agMesLabel(d.mejor.mes).toUpperCase()]];
+  const kw = (W - 160 - 40) / 3;
+  kp.forEach(([l, v], i)=>{
+    const kx = 80 + i * (kw + 20);
+    x.fillStyle = 'rgba(230,192,104,.08)'; x.strokeStyle = 'rgba(230,192,104,.35)'; x.lineWidth = 1.5;
+    x.beginPath(); x.roundRect(kx, 500, kw, 130, 18); x.fill(); x.stroke();
+    x.fillStyle = '#C9B48A'; x.font = F(600, 17); x.fillText(l, kx + kw / 2, 540);
+    x.fillStyle = i === 0 ? oro : '#FFFFFF'; let fs = 38; x.font = F(700, fs); while(x.measureText(v).width > kw - 24 && fs > 20){ fs -= 2; x.font = F(700, fs); }
+    x.fillText(v, kx + kw / 2, 598);
+  });
+  // gráfico de barras (total por mes), una sola serie dorada
+  if(conGraf){
+    const gs = filas.slice(-12), gx = 100, gw = W - 200, gy = 690, gh = 200, mx = Math.max(1, ...gs.map(agTotal));
+    x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 1; x.beginPath(); x.moveTo(gx, gy + gh); x.lineTo(gx + gw, gy + gh); x.stroke();
+    const slot = gw / gs.length, bw = Math.min(64, slot * 0.6);
+    gs.forEach((c, i)=>{
+      const v = agTotal(c), h = v ? Math.max(4, v * gh / mx) : 0, bx = gx + i * slot + (slot - bw) / 2;
+      const g = x.createLinearGradient(0, gy + gh - h, 0, gy + gh); g.addColorStop(0, '#F3D98B'); g.addColorStop(1, '#8C6E3A');
+      x.fillStyle = g; x.beginPath(); x.roundRect(bx, gy + gh - h, bw, h, [6, 6, 0, 0]); x.fill();
+      if(gs.length <= 6 || i === gs.length - 1 || c === d.mejor){ x.fillStyle = '#FFFFFF'; x.font = F(600, gs.length > 8 ? 15 : 18); x.fillText(agMoney(v).replace(/\.00$/, ''), bx + bw / 2, gy + gh - h - 10); }
+      x.fillStyle = '#B9AD95'; x.font = F(500, gs.length > 8 ? 15 : 18); x.fillText(agMesLabel(c.mes).replace(/ \d+$/, ''), bx + bw / 2, gy + gh + 28);
+    });
+  }
+  // tabla
+  const dos = d.conParley && d.conCasino;
+  const cols = dos ? [['MES', 110, 'left'], ['MÁS PARLEY', 560, 'right'], ['CASINO', 760, 'right'], ['TOTAL', 970, 'right']] : [['MES', 110, 'left'], ['COMISIÓN', 970, 'right']];
+  x.font = F(600, 17); x.fillStyle = '#C9B48A';
+  cols.forEach(([t, cx, al])=>{ x.textAlign = al; x.fillText(t, cx, yTabla); });
+  x.fillStyle = 'rgba(230,192,104,.4)'; x.fillRect(100, yTabla + 16, W - 200, 1.5);
+  filas.forEach((c, i)=>{
+    const ry = yTabla + 16 + (i + 1) * rowH - 16;
+    if(i % 2 === 0){ x.fillStyle = 'rgba(255,255,255,.03)'; x.fillRect(100, ry - 34, W - 200, rowH); }
+    x.font = F(500, 22); x.fillStyle = '#FFFFFF';
+    x.textAlign = 'left'; x.fillText(agMesLabel(c.mes, true), 110, ry);
+    x.textAlign = 'right';
+    if(dos){ x.fillStyle = '#D8CFBE'; x.fillText(agMoney(c.parley), 560, ry); x.fillText(agMoney(c.casino), 760, ry); }
+    x.fillStyle = '#FFFFFF'; x.font = F(700, 22); x.fillText(agMoney(agTotal(c)), 970, ry);
+  });
+  const yt = yTabla + 16 + filas.length * rowH + 44;
+  if(filas.length > 1){
+    x.fillStyle = 'rgba(230,192,104,.4)'; x.fillRect(100, yt - 38, W - 200, 1.5);
+    x.textAlign = 'left'; x.fillStyle = '#C9B48A'; x.font = F(700, 24); x.fillText('TOTAL', 110, yt);
+    x.textAlign = 'right'; x.fillStyle = oro; x.font = F(700, 28); x.fillText(agMoney(d.total), 970, yt);
+  }
+  x.textAlign = 'center'; x.fillStyle = '#7E745F'; x.font = F(500, 18);
+  x.fillText('PAYWIN · Generado el ' + new Date().toLocaleDateString('es-EC', { day:'numeric', month:'long', year:'numeric' }), W / 2, H - 62);
+  return cv;
+}
+
+async function openAgReporte(agId){
+  const a = state.agencias.find(x=>x.id === agId); if(!a) return;
+  if(!agComisiones(agId).length) return alert(`${a.nombre} todavía no tiene comisiones registradas.`);
+  let periodo = '3', canvas = null;
+  openModal(`
+    <h3>Reporte · ${agEsc(a.nombre)}</h3>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+      <button type="button" class="btn secondary small" data-agper="ultimo">Último mes</button>
+      <button type="button" class="btn small" data-agper="3">Últimos 3 meses</button>
+      <button type="button" class="btn secondary small" data-agper="todos">Todos los meses</button>
+    </div>
+    <div id="agr-prev" style="text-align:center;"><div class="loading">Armando el reporte...</div></div>
+    <div class="field" style="margin-top:12px;"><label>Texto para WhatsApp</label><textarea id="agr-txt" rows="8"></textarea></div>
+    <div class="modal-actions" style="flex-wrap:wrap;">
+      <button class="btn secondary" onclick="closeModal()">Cerrar</button>
+      <button class="btn secondary" id="agr-copiar">Copiar texto</button>
+      <button class="btn secondary" id="agr-bajar">Descargar imagen</button>
+      <button class="btn" id="agr-compartir">Compartir</button>
+    </div>`);
+  const nombreArchivo = ()=>`reporte-${String(a.nombre).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-')}-${periodo === 'ultimo' ? 'ultimo-mes' : periodo === '3' ? 'ultimos-3-meses' : 'todos'}.png`;
+  const armar = async ()=>{
+    document.querySelectorAll('[data-agper]').forEach(b=>b.className = 'btn small' + (b.dataset.agper === periodo ? '' : ' secondary'));
+    const d = agDatosReporte(agId, periodo);
+    document.getElementById('agr-txt').value = agTextoReporte(a, d, periodo);
+    canvas = await agImagenReporte(a, d, periodo);
+    const pv = document.getElementById('agr-prev'); if(!pv) return;
+    pv.innerHTML = `<img src="${canvas.toDataURL('image/png')}" style="max-width:100%; max-height:52vh; border-radius:12px; border:1px solid var(--border);">`;
+  };
+  document.querySelectorAll('[data-agper]').forEach(b=>b.onclick = ()=>{ periodo = b.dataset.agper; armar(); });
+  document.getElementById('agr-copiar').onclick = async (e)=>{ const t = document.getElementById('agr-txt').value; try{ await navigator.clipboard.writeText(t); e.target.textContent = '✅ Copiado'; }catch(err){ prompt('Copia esto:', t); } };
+  document.getElementById('agr-bajar').onclick = ()=>{ if(!canvas) return; const l = document.createElement('a'); l.href = canvas.toDataURL('image/png'); l.download = nombreArchivo(); l.click(); };
+  document.getElementById('agr-compartir').onclick = async ()=>{
+    if(!canvas) return;
+    const texto = document.getElementById('agr-txt').value;
+    const blob = await new Promise(r=>canvas.toBlob(r, 'image/png'));
+    const file = new File([blob], nombreArchivo(), { type:'image/png' });
+    if(navigator.canShare && navigator.canShare({ files:[file] })){
+      try{ await navigator.share({ files:[file], text: texto }); return; }catch(e){ if(e && e.name === 'AbortError') return; }
+    }
+    // computadora: baja la imagen y abre el chat de WhatsApp del propietario con el texto
+    const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = nombreArchivo(); l.click();
+    let tel = String(a.telefono || '').replace(/\D/g, ''); if(tel.length === 10 && tel[0] === '0') tel = '593' + tel.slice(1);
+    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank');
+  };
+  armar();
+}
+
 /* ---------- ROUTER ---------- */
 function render(){
   if(!state.loaded) return;
@@ -10138,6 +10566,7 @@ function render(){
   else if(state.view==='factory') renderFactory();
   else if(state.view==='ganadas') renderWinGanadas();
   else if(state.view==='clientes') renderClientes();
+  else if(state.view==='agencias') renderAgencias();
   else if(state.view==='vips') renderVipGroup('vips', 'Miembros VIP');
   else if(state.view==='freeBets') renderPicks('freeBets', 'Apuestas Gratis');
   else if(state.view==='vipBets') renderPicks('vipBets', 'Apuestas VIP');
@@ -10219,7 +10648,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '5 dic, sin VIP';
+const PANEL_VERSION = '5 dic, agencias';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
