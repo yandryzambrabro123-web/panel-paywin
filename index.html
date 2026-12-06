@@ -10252,7 +10252,11 @@ function openClientesDifusion(){
         ${niveles.map(n=>`<label style="${chipSt}"><input type="checkbox" style="${cbSt}" class="cliDifNivel" value="${n.id}" checked> ${n.nombre} (${n.n})</label>`).join('')}
       </div>
     </div>
-    <div class="field"><label>Mensaje</label><textarea id="cliDifTxt" rows="7" placeholder="Ej: 🔥 *PROMO DE HOY* 🔥 ..."></textarea></div>
+    <div class="field"><label>Mensaje</label><textarea id="cliDifTxt" rows="7" placeholder="Escribe el mensaje, o solo la idea (ej: bono de 20% en recargas hoy) y toca ✨ Win lo redacta. También puedes dictarla con 🎙."></textarea>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+        <button type="button" class="btn secondary small" id="cliDifMic" title="Dile a Win la idea; él escribe el mensaje">🎙 Dictar a Win</button>
+        <button type="button" class="btn secondary small" id="cliDifIA" title="Toma lo que escribiste como referencia y lo convierte en un mensaje listo">✨ Win lo redacta</button>
+      </div></div>
     <div class="field"><label>Imagen (opcional)</label><input type="file" id="cliDifImg" accept="image/*"><div id="cliDifPrev"></div></div>
     <div id="cliDifInfo" style="font-size:13px; color:var(--accent); margin:6px 0;"></div>
     <div class="modal-actions">
@@ -10283,6 +10287,23 @@ function openClientesDifusion(){
     try{ const im = await fileToCompressedImage(f, 1280, 0.85); imagen = { base64: im.base64, mediaType: im.mediaType, previewUrl: im.previewUrl }; document.getElementById('cliDifPrev').innerHTML = `<img src="${im.previewUrl}" style="max-width:100%; max-height:200px; border-radius:8px; margin-top:8px;">`; }
     catch(err){ alert(err.message); }
   };
+  // Win redacta el mensaje a partir de una idea (escrita o dictada), igual que en las difusiones de Win
+  const winRedactaDif = async (idea)=>{
+    idea = String(idea || '').trim();
+    if(!idea && !imagen) return alert('Escribe o dicta la idea primero (ej: "bono de 20% en recargas hoy").');
+    const ta = document.getElementById('cliDifTxt'), b = document.getElementById('cliDifIA');
+    b.disabled = true; b.textContent = 'Win está escribiendo...';
+    try{
+      const res = await withTimeout(fetch('/api/win-redactar', { method:'POST', headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ kind:'difusion_preview', destino:'mensaje privado por Telegram a clientes', code: idea || 'Promo de la imagen', ...(imagen ? { imageBase64: imagen.base64, mediaType: imagen.mediaType } : {}) }) }), 30000);
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok || !data.caption) throw new Error(data.error || 'Win no respondió.');
+      ta.value = String(data.caption).trim();
+    }catch(err){ alert('No se pudo redactar: ' + err.message); }
+    finally{ b.disabled = false; b.textContent = '✨ Win lo redacta'; }
+  };
+  document.getElementById('cliDifIA').onclick = ()=>winRedactaDif(document.getElementById('cliDifTxt').value);
+  document.getElementById('cliDifMic').onclick = (e)=>winToggleMicRecording(e.currentTarget, async (dicho)=>{ document.getElementById('cliDifTxt').value = dicho; await winRedactaDif(dicho); });
   document.getElementById('cliDifManual').onclick = ()=>{
     const texto = document.getElementById('cliDifTxt').value.trim();
     if(!texto) return alert('Escribe el mensaje primero.');
@@ -10926,7 +10947,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, bot sin chat';
+const PANEL_VERSION = '6 dic, difusion con Win';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
