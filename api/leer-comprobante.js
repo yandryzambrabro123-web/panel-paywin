@@ -16,6 +16,7 @@ Cuentas posibles del negocio "PayWin" (usa exactamente este "id"):
 - ecuabet    -> Caja Ecuabet (caja interna de la casa de apuestas Ecuabet)
 - onexbet    -> Caja OneXBet (caja interna de la casa de apuestas OneXBet)
 - masparley  -> Caja Más Parley (caja interna de la casa de apuestas Más Parley)
+Cuentas oficiales del dueño (6 dic 2026): pichincha = Banco Pichincha ahorros 2217027021, titular JOHAN MACAO; guayaquil = Banco Guayaquil ahorros 0063393334, titular Celso Johan Macao Herrera; produbanco = ProduBanco ahorros 20009425568, titular Yandry Marcelo Zambrano. Si ves uno de esos números de cuenta o titulares, ese es el banco del dueño; esos titulares NUNCA son el cliente.
 `;
 
 const SYSTEM_PROMPT = `Eres un lector de comprobantes financieros para "PayWin", un negocio ecuatoriano de pronósticos deportivos y apuestas.

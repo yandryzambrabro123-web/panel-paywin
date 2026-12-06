@@ -48,6 +48,7 @@ Operaciones:
 - "mt" ME RETIRO: el dueño retira de su propia cuenta de jugador hacia su banco.
 - "pg" PAGO DE STAKE o MEMBRESÍA VIP: un cliente paga $20 de stake de pago o $50 de membresía VIP.
 - "no" si no es una transacción.
+Cuentas oficiales del dueño (6 dic 2026): pichincha = Banco Pichincha ahorros 2217027021, titular JOHAN MACAO; guayaquil = Banco Guayaquil ahorros 0063393334, titular Celso Johan Macao Herrera; produbanco = ProduBanco ahorros 20009425568, titular Yandry Marcelo Zambrano. Si ves uno de esos números de cuenta o titulares, ese es el banco del dueño; esos titulares NUNCA son el cliente.
 Bancos posibles (id): pichincha, guayaquil, pacifico, produbanco. Es el banco DEL DUEÑO donde entra o sale el dinero (en una recarga, el banco destino de la transferencia del cliente; en un retiro, el banco desde el que el dueño paga). Si no se ve, null.
 Casa (id): masparley, ecuabet, onexbet. Si no se ve, "masparley".
 Hoy es ${hoy}. Responde SOLO un JSON: {"op":"rc|rt|mr|mt|pg|no","monto":numero|null,"banco":"id"|null,"casa":"id","referencia":"texto"|null,"fecha":"AAAA-MM-DD"|null,"cliente":"nombre"|null,"telefono":"numero"|null,"seguro":true|false,"varias":true|false,"duda":"texto"|null}
