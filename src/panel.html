@@ -7729,11 +7729,12 @@ const WIN_CTA_POR_TIPO = {
   contenido: n => `📲 ${winNegrita('ESCRIBE AL')} ${n}`
 };
 const WIN_MASPARLEY_LINK = 'https://mas1x2.com/JoinPlatform/PAYWIN';
-// Aviso corto de Masparley: va al final de todos los textos, incluidos los del VIP.
+const WIN_STAKES_LINK = 'https://chat.whatsapp.com/CZtEJjh9WWA3OFbEZgfUf4';
+// Pie corto (6 dic 2026): comunidad de stakes + registro de Más Parley, al final de todos los textos.
 function winAsegurarMasparley(texto){
   const t = String(texto || '').trim();
   if(!t || t.includes('mas1x2.com/JoinPlatform/PAYWIN')) return t;
-  return `${t}\n\n🔴 *¿No quieres pagar el 15% que te cobra Ecuabet?* Regístrate en *MASPARLEY*: no cobra nada y es exactamente igual, solo que de color rojo 👉 ${WIN_MASPARLEY_LINK}`;
+  return `${t}\n\n🎯 Stakes 👉 ${WIN_STAKES_LINK}\n🔴 Más Parley 👉 ${WIN_MASPARLEY_LINK}`;
 }
 // Cualquier otro celular ecuatoriano que aparezca en el texto se cambia por el número activo.
 function winCorregirTel(texto){
@@ -11004,7 +11005,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, protocolo corto + prueba';
+const PANEL_VERSION = '6 dic, pie corto stakes';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){

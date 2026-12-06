@@ -141,7 +141,7 @@ const MASPARLEY_LINK = 'https://mas1x2.com/JoinPlatform/PAYWIN';
 function conMasparley(texto) {
   const t = String(texto || '').trim();
   if (!t || t.includes('mas1x2.com/JoinPlatform/PAYWIN')) return t;
-  return `${t}\n\n🔴 *¿No quieres pagar el 15% que te cobra Ecuabet?* Regístrate en *MASPARLEY*: no cobra nada y es exactamente igual, solo que de color rojo 👉 ${MASPARLEY_LINK}`;
+  return `${t}\n\n🎯 Stakes 👉 ${STAKES_LINK}\n🔴 Más Parley 👉 ${MASPARLEY_LINK}`;
 }
 
 // Imágenes FIJAS de piezas del protocolo: si un paso está aquí, sale esta foto (el texto sigue siendo el de la publicidad guardada).
