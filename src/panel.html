@@ -2947,6 +2947,10 @@ async function resetFinanceAll(rerender){
 let _financeBarChart = null, _financeLineChart = null;
 function renderFinanceCharts(rows){
   if(typeof Chart === 'undefined') return;
+  // dic-2026: gráficos rápidos (antes la animación de 1 s se sentía lenta)
+  Chart.defaults.animation = { duration: 250, easing: 'easeOutQuart' };
+  Chart.defaults.transitions.active.animation.duration = 0;
+  Chart.defaults.transitions.resize.animation.duration = 0;
   const barCanvas = document.getElementById('financeBarChart');
   const lineCanvas = document.getElementById('financeLineChart');
   if(!barCanvas || !lineCanvas) return;
@@ -10881,7 +10885,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, numeros ocultos';
+const PANEL_VERSION = '6 dic, mas rapido';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){

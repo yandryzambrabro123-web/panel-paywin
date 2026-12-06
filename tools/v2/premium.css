@@ -380,4 +380,17 @@ tbody tr:hover{ background:rgba(139,92,246,.07) !important; }
 .pm-pill{ background:rgba(139,92,246,.14) !important; color:#D9C8FF !important; }
 .pm-pill.warn{ background:rgba(242,201,76,.14) !important; color:#FFE08A !important; }
 ::-webkit-scrollbar-thumb{ background:rgba(139,92,246,.35) !important; border-radius:10px; }
+/* ===== RENDIMIENTO (6-dic-2026): se quitan capas que se redibujaban todo el tiempo ===== */
+*, *::before, *::after{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; } /* el desenfoque de cristal era lo más pesado */
+body{ background:#06040A !important; background-attachment:scroll !important; }
+body::after, #cursorGlow{ display:none !important; } /* aurora animada y halo del mouse: el fondo ya tiene partículas */
+#pmParticulas{
+  background:
+    radial-gradient(900px 560px at 6% -8%, rgba(139,92,246,.26), transparent 62%),
+    radial-gradient(700px 480px at 104% 4%, rgba(242,201,76,.10), transparent 60%),
+    radial-gradient(900px 600px at 60% 112%, rgba(109,40,217,.22), transparent 62%);
+}
+#sidebar{ background:linear-gradient(180deg, rgba(30,18,54,.97), rgba(12,8,22,.98)) !important; }
+.brand{ background:rgba(22,14,38,.92) !important; }
+.modal-overlay{ background:rgba(6,3,12,.82) !important; }
 /* MORADO-FIN */
