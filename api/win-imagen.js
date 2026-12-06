@@ -1,3 +1,4 @@
+const { autorizar } = require('./_auth');
 // Función serverless de Vercel: guarda una imagen en Vercel Blob (almacenamiento de archivos,
 // fuera de Google Sheets) y devuelve su URL pública. Se usa para las "publicidades guardadas"
 // (las que se mandan solas todos los días en el protocolo de la mañana, o a pedido con
@@ -29,6 +30,7 @@ function cleanToken(v) {
 }
 
 module.exports = async function handler(req, res) {
+  if (!autorizar(req, res)) return; // candado: ver api/_auth.js
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método no permitido.' });
     return;

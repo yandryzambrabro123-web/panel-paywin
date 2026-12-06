@@ -1,3 +1,4 @@
+const { autorizar } = require('./_auth');
 const { anotarGasto } = require('./_gasto');
 // Función serverless de Vercel: el "cerebro" conversacional de Win. Recibe el historial de la
 // conversación (lo que el dueño ha dicho y lo que Win ha respondido) y usa la API de Anthropic
@@ -221,6 +222,7 @@ const TOOLS = [
 ];
 
 module.exports = async function handler(req, res) {
+  if (!autorizar(req, res)) return; // candado: ver api/_auth.js
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método no permitido.' });
     return;

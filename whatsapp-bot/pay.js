@@ -83,7 +83,7 @@ async function revisar(motivo) {
   const CUPOS = await faltantes();
   if (!CUPOS.length) return { n: 0, completo: true };
   const r = await fetch(`${PANEL}/api/win-redactar`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pase': process.env.SHEETS_TOKEN || '' },
     body: JSON.stringify({ modo: 'pay', cupos: CUPOS, evitar: await evitarHoy(), descartadas: await descartadasHoy(), historial: await historialGanadas(), ...(await perdidasYResumen()) })
   });
   const d = await r.json().catch(() => ({}));
@@ -145,7 +145,7 @@ async function revisarResultados() {
   let avisos = 0;
   for (let i = 0; i < lista.length; i += 6) {
     const lote = lista.slice(i, i + 6);
-    const r = await fetch(`${PANEL}/api/win-redactar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modo: 'pay_resultados', apuestas: lote }) });
+    const r = await fetch(`${PANEL}/api/win-redactar`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pase': process.env.SHEETS_TOKEN || '' }, body: JSON.stringify({ modo: 'pay_resultados', apuestas: lote }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { console.error('Pay resultados:', d.error || r.status); continue; }
     for (const x of d.resultados || []) {

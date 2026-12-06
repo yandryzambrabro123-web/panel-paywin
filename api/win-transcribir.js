@@ -1,3 +1,4 @@
+const { autorizar } = require('./_auth');
 // Función serverless de Vercel: transcribe un audio grabado a texto usando ElevenLabs Scribe
 // (speech-to-text). Se usa en navegadores donde NO existe el reconocimiento de voz nativo del
 // navegador (SpeechRecognition / webkitSpeechRecognition) -- en la práctica, esto es TODO
@@ -9,6 +10,7 @@
 // -- no hace falta ninguna variable de entorno nueva.
 
 module.exports = async function handler(req, res) {
+  if (!autorizar(req, res)) return; // candado: ver api/_auth.js
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método no permitido.' });
     return;

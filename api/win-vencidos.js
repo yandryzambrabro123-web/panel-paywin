@@ -1,3 +1,4 @@
+const { autorizar } = require('./_auth');
 // Función serverless de Vercel: avisa por TELEGRAM (al celular y a la computadora, sin riesgo de
 // bloqueo de WhatsApp) qué miembros VIP tienen la membresía vencida o por vencer, para que los
 // saques y los invites a reconsumir. La dispara Vercel Cron todos los días a las 9am de Ecuador
@@ -57,6 +58,7 @@ async function agregarNovedad(tipo, titulo, detalle) {
 }
 
 module.exports = async function handler(req, res) {
+  if (!autorizar(req, res)) return; // candado: ver api/_auth.js
   const token = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
   const chatId = String(process.env.TELEGRAM_CHAT_ID || '').trim();
   if (!token || !chatId) {

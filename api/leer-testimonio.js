@@ -1,3 +1,4 @@
+const { autorizar } = require('./_auth');
 const { anotarGasto } = require('./_gasto');
 // Función serverless de Vercel: procesa una captura de recarga/transferencia para publicarla
 // como testimonio, usando la API de Anthropic (visión). En vez de pedirle al modelo que
@@ -37,6 +38,7 @@ function extractJson(text) {
 }
 
 module.exports = async function handler(req, res) {
+  if (!autorizar(req, res)) return; // candado: ver api/_auth.js
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método no permitido.' });
     return;

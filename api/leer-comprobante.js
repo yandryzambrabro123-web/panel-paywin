@@ -1,3 +1,4 @@
+const { autorizar } = require('./_auth');
 const { anotarGasto } = require('./_gasto');
 // Función serverless de Vercel: lee una imagen de comprobante (transferencia bancaria o
 // captura de caja de una casa de apuestas) usando la API de Anthropic, y devuelve los datos
@@ -51,6 +52,7 @@ function extractJson(text) {
 }
 
 module.exports = async function handler(req, res) {
+  if (!autorizar(req, res)) return; // candado: ver api/_auth.js
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método no permitido.' });
     return;

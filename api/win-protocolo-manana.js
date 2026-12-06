@@ -1,3 +1,4 @@
+const { autorizar } = require('./_auth');
 // Función serverless de Vercel: manda sola, sin que nadie tenga que abrir el panel, la
 // secuencia fija de la mañana a las comunidades gratis (y el "buenos días" también al VIP).
 //
@@ -158,6 +159,7 @@ async function enviarPaso(step, templates, botUrl, botKey) {
 }
 
 module.exports = async function handler(req, res) {
+  if (!autorizar(req, res)) return; // candado: ver api/_auth.js
   if (req.method !== 'GET' && req.method !== 'POST') {
     res.status(405).json({ error: 'Método no permitido.' });
     return;

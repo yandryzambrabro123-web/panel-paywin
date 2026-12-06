@@ -1,3 +1,4 @@
+const { autorizar } = require('./_auth');
 // Función serverless de Vercel: convierte el texto que Win va a decir en audio real usando la
 // voz elegida en ElevenLabs. El panel llama aquí en vez de usar la voz gratis del navegador;
 // si esto falla por cualquier motivo, el navegador (index.html) cae solo de vuelta a la voz
@@ -8,6 +9,7 @@
 //   ELEVENLABS_VOICE_ID  -- el ID de la voz que elegiste (en ElevenLabs: Voices -> la voz -> ... -> Copy Voice ID)
 
 module.exports = async function handler(req, res) {
+  if (!autorizar(req, res)) return; // candado: ver api/_auth.js
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método no permitido.' });
     return;

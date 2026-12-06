@@ -1,3 +1,4 @@
+const { autorizar } = require('./_auth');
 const { anotarGasto } = require('./_gasto');
 const { numeroVigente, corregirTelefono } = require('./_numero');
 // Función serverless de Vercel: redacta el texto final que va a acompañar un mensaje para la
@@ -811,6 +812,7 @@ Reglas:
 }
 
 module.exports = async function handler(req, res) {
+  if (!autorizar(req, res)) return; // candado: ver api/_auth.js
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método no permitido.' });
     return;

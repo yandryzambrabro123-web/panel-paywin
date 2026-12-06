@@ -1098,6 +1098,12 @@ function panelCerrarSesion(){
   window.fetch = function(input, init){
     let esSheets = false, esLectura = false;
     try{
+      // Funciones de Win (/api/...): el pase va en la cabecera x-pase.
+      if(typeof input === 'string' && input.indexOf('/api/') === 0 && panelPase()){
+        const h = new Headers((init && init.headers) || {});
+        h.set('x-pase', panelPase());
+        init = Object.assign({}, init || {}, { headers: h });
+      }
       if(typeof input === 'string' && input.indexOf(SHEETS_API_URL) === 0){
         esSheets = true;
         const pase = panelPase();
@@ -1115,6 +1121,16 @@ function panelCerrarSesion(){
       }
     }catch(e){}
     const p = fetchOriginal(input, init);
+    if(typeof input === 'string' && input.indexOf('/api/') === 0){
+      p.then((r)=>{
+        if(r.status === 401 && !avisado){
+          avisado = true;
+          panelCerrarSesion();
+          alert('Tu sesión venció. Vuelve a entrar con tu usuario y contraseña.');
+          location.reload();
+        }
+      }).catch(()=>{});
+    }
     if(esSheets && esLectura){
       p.then((r)=>{ try{ r.clone().json().then((j)=>{
         if(j && j.error === 'no autorizado' && !avisado){

@@ -1,3 +1,4 @@
+const { autorizar } = require('./_auth');
 // Función serverless de Vercel: puente entre el panel y el bot de WhatsApp (que vive en
 // Railway, no aquí -- ver /whatsapp-bot/README.md). El panel nunca habla directo con el bot
 // porque así la clave del bot (WA_BOT_API_KEY) se queda solo en el servidor, sin exponerse en
@@ -23,6 +24,7 @@
 //   WA_BOT_API_KEY  -- la misma API_KEY que configuraste en Railway para el bot.
 
 module.exports = async function handler(req, res) {
+  if (!autorizar(req, res)) return; // candado: ver api/_auth.js
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método no permitido.' });
     return;
