@@ -155,38 +155,29 @@ const IMAGEN_FIJA = {
 // Comunidad de stakes (grupo de WhatsApp nuevo, 6 dic 2026): va en las 3 piezas junto al registro de Más Parley.
 const STAKES_LINK = 'https://chat.whatsapp.com/CZtEJjh9WWA3OFbEZgfUf4';
 const TEXTO_FIJO = {
-  'protocolo buenos días': `☀️ *¡Buenos días, comunidad PAYWIN!*
-Arrancamos el día con todo 💪
-
-📲 Recargas y retiros: *0963966434*
-🎯 Únete a la comunidad de *STAKES* 👉 ${STAKES_LINK}
-🔴 Regístrate en *Más Parley* 👉 ${MASPARLEY_LINK}`,
-  'protocolo recargas y retiros': `💰 *RECARGAS Y RETIROS*
-Recargas desde *$1* · Retiros desde *$5*
-Más 1x2 · Ecuabet · Ecuazino ⚡ Rápido y seguro
-
-📲 Escríbenos: *0963966434*
-🎯 Comunidad de *STAKES* 👉 ${STAKES_LINK}
-🔴 Regístrate en *Más Parley* 👉 ${MASPARLEY_LINK}`,
-  'protocolo se agente': `🏆 *DEJA DE SER SOLO UN JUGADOR*
-Sé agente de *Más Parley* con PAYWIN:
-✅ Sube de nivel
-✅ Administra tu propia plataforma
-✅ Genera ingresos con cada recarga y retiro
-
-📲 Escríbeme y crea tu agencia: *0963966434*
-🎯 Comunidad de *STAKES* 👉 ${STAKES_LINK}
-🔴 Regístrate en *Más Parley* 👉 ${MASPARLEY_LINK}`
+  'protocolo buenos días': `☀️ *¡Buenos días, PAYWIN!*
+🎯 Stakes 👉 ${STAKES_LINK}
+🔴 Más Parley 👉 ${MASPARLEY_LINK}`,
+  'protocolo recargas y retiros': `💰 *Recargas desde $1 · Retiros desde $5*
+📲 *0963966434*
+🎯 Stakes 👉 ${STAKES_LINK}
+🔴 Más Parley 👉 ${MASPARLEY_LINK}`,
+  'protocolo se agente': `🏆 *Sé agente de Más Parley y crea tu agencia*
+📲 *0963966434*
+🎯 Stakes 👉 ${STAKES_LINK}
+🔴 Más Parley 👉 ${MASPARLEY_LINK}`
 };
 
-async function enviarPaso(step, templates, botUrl, botKey) {
+// PRUEBA: manda las piezas SOLO al WhatsApp del dueño (no a los grupos) y no marca nada como mandado.
+const PRUEBA_JID = () => String(process.env.PROTOCOLO_PRUEBA_JID || '593963966434@s.whatsapp.net');
+async function enviarPaso(step, templates, botUrl, botKey, soloA) {
   const fijo = TEXTO_FIJO[norm(step.nombre)];
   const tpl = fijo ? { texto: fijo } : templates.get(norm(step.nombre));
   if (!tpl) return false; // todavía no se guardó esa publicidad -- se salta sin tumbar el resto
   // "imageUrl" es la foto en buena calidad guardada en Vercel Blob (publicidades nuevas);
   // "base64" queda de respaldo solo para publicidades guardadas ANTES de este cambio.
   const vigente = await numeroVigente();
-  for (const jid of step.destinos) {
+  for (const jid of (soloA ? [soloA] : step.destinos)) {
     await enviarAlBot(botUrl, botKey, jid, conMasparley(corregirTelefono(tpl.texto || '', vigente)), IMAGEN_FIJA[norm(step.nombre)] ? '' : (tpl.imageUrl ? '' : (tpl.base64 || '')), IMAGEN_FIJA[norm(step.nombre)] || tpl.imageUrl || '', IMAGEN_FIJA[norm(step.nombre)] ? 'image/jpeg' : (tpl.mediaType || 'image/jpeg'));
   }
   return true;
@@ -207,11 +198,20 @@ module.exports = async function handler(req, res) {
   }
 
   // Pedido de un solo paso suelto (ej: "manda ya la de buenos días"): viene en el body del POST.
-  let soloPaso = '', forzar = false;
+  let soloPaso = '', forzar = false, prueba = false;
   if (req.method === 'POST' && req.body) {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body;
     soloPaso = norm(body.step || '');
     forzar = body.forzar === true; // solo desde el panel y con confirmación: manda aunque diga que ya salió
+    prueba = body.prueba === true;
+  }
+  if (prueba) {
+    try {
+      const templates = await fetchTemplatesByName(); const enviados = [];
+      for (const step of PROTOCOLO_STEPS) if (await enviarPaso(step, templates, botUrl, botKey, PRUEBA_JID())) enviados.push(step.nombre);
+      res.status(200).json({ ok: true, prueba: true, enviados });
+    } catch (e) { res.status(200).json({ ok: false, prueba: true, error: e.message }); }
+    return;
   }
 
   try {
