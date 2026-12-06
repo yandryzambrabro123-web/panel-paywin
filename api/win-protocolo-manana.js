@@ -126,11 +126,11 @@ async function fetchTemplatesByName() {
   return map;
 }
 
-async function enviarAlBot(botUrl, botKey, grupoId, texto, imagenBase64, imagenUrl, mediaType) {
+async function enviarAlBot(botUrl, botKey, grupoId, texto, imagenBase64, imagenUrl, mediaType, sinSeparador) {
   const res = await fetch(`${botUrl.replace(/\/$/, '')}/enviar`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-key': botKey },
-    body: JSON.stringify({ grupoId, texto, imagenBase64, imagenUrl, mediaType })
+    body: JSON.stringify({ grupoId, texto, imagenBase64, imagenUrl, mediaType, sinSeparador: !!sinSeparador })
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) throw new Error(data.error || 'El bot de WhatsApp no pudo mandar el mensaje.');
@@ -178,7 +178,7 @@ async function enviarPaso(step, templates, botUrl, botKey, soloA) {
   // "base64" queda de respaldo solo para publicidades guardadas ANTES de este cambio.
   const vigente = await numeroVigente();
   for (const jid of (soloA ? [soloA] : step.destinos)) {
-    await enviarAlBot(botUrl, botKey, jid, conMasparley(corregirTelefono(tpl.texto || '', vigente)), IMAGEN_FIJA[norm(step.nombre)] ? '' : (tpl.imageUrl ? '' : (tpl.base64 || '')), IMAGEN_FIJA[norm(step.nombre)] || tpl.imageUrl || '', IMAGEN_FIJA[norm(step.nombre)] ? 'image/jpeg' : (tpl.mediaType || 'image/jpeg'));
+    await enviarAlBot(botUrl, botKey, jid, conMasparley(corregirTelefono(tpl.texto || '', vigente)), IMAGEN_FIJA[norm(step.nombre)] ? '' : (tpl.imageUrl ? '' : (tpl.base64 || '')), IMAGEN_FIJA[norm(step.nombre)] || tpl.imageUrl || '', IMAGEN_FIJA[norm(step.nombre)] ? 'image/jpeg' : (tpl.mediaType || 'image/jpeg'), !!soloA);
   }
   return true;
 }
@@ -204,11 +204,17 @@ module.exports = async function handler(req, res) {
     soloPaso = norm(body.step || '');
     forzar = body.forzar === true; // solo desde el panel y con confirmación: manda aunque diga que ya salió
     prueba = body.prueba === true;
+    var pruebaDestino = String(body.destino || 'yo'), pruebaPaso = norm(body.paso || '');
   }
   if (prueba) {
+    // destino: 'yo' (tu WhatsApp) o 'gratis1' / 'gratis2' / 'gratis3' (UNA sola comunidad). paso: una pieza o vacío = las 3.
+    // No marca nada como mandado: el de las 8 a. m. sale normal. Sin sticker separador, para que sea fácil borrarlo.
+    const destinoJid = { gratis1: GRATIS_JIDS[0], gratis2: GRATIS_JIDS[1], gratis3: GRATIS_JIDS[2] }[pruebaDestino] || PRUEBA_JID();
+    const pasos = pruebaPaso ? PROTOCOLO_STEPS.filter((s) => norm(s.nombre) === pruebaPaso) : PROTOCOLO_STEPS;
+    if (!pasos.length) { res.status(400).json({ ok: false, error: 'No reconozco esa pieza.' }); return; }
     try {
       const templates = await fetchTemplatesByName(); const enviados = [];
-      for (const step of PROTOCOLO_STEPS) if (await enviarPaso(step, templates, botUrl, botKey, PRUEBA_JID())) enviados.push(step.nombre);
+      for (const step of pasos) if (await enviarPaso(step, templates, botUrl, botKey, destinoJid)) enviados.push(step.nombre);
       res.status(200).json({ ok: true, prueba: true, enviados });
     } catch (e) { res.status(200).json({ ok: false, prueba: true, error: e.message }); }
     return;
