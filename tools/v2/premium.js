@@ -50,21 +50,16 @@
     const { ini, fin } = semana(), ini0 = ini - 7 * DIA;
     const cuenta = (arr)=>({ act:arr.filter((x)=>enRango(x.date, ini, fin)).length, prev:arr.filter((x)=>enRango(x.date, ini0, ini - 1)).length });
 
-    // VIPs
-    let activos = 0, inactivos = 0; const porVencer = [];
-    const hoyISO = new Date().toISOString().slice(0, 10);
-    (state.vips || []).forEach((v)=>{
-      if(effectiveStatus(v, 'vips') === 'active'){
-        activos++;
-        const exp = computeExpiration(v, 'vips');
-        if(exp){ const d = Math.ceil((new Date(exp) - new Date(hoyISO)) / DIA); if(d >= 0 && d <= 7) porVencer.push({ v, d }); }
-      } else inactivos++;
-    });
-    porVencer.sort((a, b)=>a.d - b.d);
+    // Clientes (ya no hay VIP ni regalitos: dic-2026)
+    const clientes = typeof clientesVisibles === 'function' ? clientesVisibles() : [];
+    const cliTg = clientes.filter((c)=>clienteTieneTg(c)).length;
+    const cliVip = clientes.filter((c)=>clienteNivel(c).id === 'vip').length;
+    const topCli = clientes.filter((c)=>Number(c.montoMax) > 0).sort((a, b)=>Number(b.montoMax) - Number(a.montoMax)).slice(0, 6);
+    const ventas = (state.stakeSales || []).filter((s)=>enRango(String(s.day || '').slice(0, 10), ini, fin));
 
-    const gratis = cuenta(state.freeBets), stakes = cuenta(state.stakes), regalos = cuenta(state.gifts);
+    const gratis = cuenta(state.freeBets), stakes = cuenta(state.stakes);
     const grupos = [
-      { n:'Gratis', a:state.freeBets }, { n:'VIP', a:state.vipBets }, { n:'Live', a:state.liveBets }, { n:'Stakes', a:state.stakes }
+      { n:'Gratis', a:state.freeBets }, { n:'Live', a:state.liveBets }, { n:'Stakes', a:state.stakes }
     ].map((g)=>{
       const sem = g.a.filter((x)=>enRango(x.date, ini, fin)), gan = sem.filter((x)=>x.result === 'won').length, per = sem.filter((x)=>x.result === 'lost').length;
       return { n:g.n, gan, per, tot:sem.length, pct: (gan + per) ? Math.round(gan * 100 / (gan + per)) : null };
@@ -87,9 +82,9 @@
     return { titulo: titulo.length > 46 ? titulo.slice(0, 45) + '…' : titulo, odds: o };
   };
     const recientes = [].concat(
-      (state.vipBets || []).map((b)=>({ ...b, _t:'VIP' })), (state.freeBets || []).map((b)=>({ ...b, _t:'Gratis' })), (state.liveBets || []).map((b)=>({ ...b, _t:'Live' }))
+      (state.freeBets || []).map((b)=>({ ...b, _t:'Gratis' })), (state.liveBets || []).map((b)=>({ ...b, _t:'Live' }))
     ).sort((a, b)=>new Date(b.date) - new Date(a.date)).slice(0, 6);
-    const regRec = [...(state.gifts || [])].sort((a, b)=>new Date(b.date) - new Date(a.date)).slice(0, 4);
+    const stakeRec = [...(state.stakes || [])].sort((a, b)=>new Date(b.date) - new Date(a.date)).slice(0, 4);
 
     const kpi = (etq, val, sub, cls, id, vals)=>`<div class="card pm-kpi"><div class="l">${etq}</div><div class="v score-value ${cls || ''}">${val}</div><div class="s">${sub}</div>${vals ? spark(vals, id) : ''}</div>`;
 
@@ -102,17 +97,16 @@
         <div class="pm-actions">
           <span class="pm-chip" onclick="pmIr('win')">✦ Win</span>
           <span class="pm-chip" onclick="pmIr('freeBets')">Apuesta gratis</span>
-          <span class="pm-chip" onclick="pmIr('vipBets')">Apuesta VIP</span>
-          <span class="pm-chip" onclick="pmIr('vips')">Miembros</span>
-          <span class="pm-chip" onclick="pmIr('gifts')">Regalitos</span>
+          <span class="pm-chip" onclick="pmIr('stakes')">Stakes</span>
+          <span class="pm-chip" onclick="pmIr('clientes')">Clientes</span>
         </div>
       </div>
 
       <div class="pm-kpis">
-        ${kpi('VIPs activos', activos, inactivos > 0 ? `<span class="pm-pill bad">${inactivos} vencido${inactivos > 1 ? 's' : ''}</span>` : '<span class="pm-delta up">todos al día</span>' + (porVencer.length ? `<span class="pm-pill warn">${porVencer.length} por vencer</span>` : ''), 'gold', 0, diasUltimos7((state.vips || []).map((v)=>({ date:v.joinDate }))))}
+        ${kpi('Clientes', clientes.length, `<span class="pm-pill">${cliTg} con Telegram</span>` + (cliVip ? `<span class="pm-pill warn">${cliVip} nivel VIP</span>` : ''), 'gold', 0, null)}
         ${kpi('Apuestas gratis', gratis.act, delta(gratis.act, gratis.prev) + '<span>vs semana pasada</span>', '', 1, diasUltimos7(state.freeBets))}
         ${kpi('Stakes', stakes.act, delta(stakes.act, stakes.prev) + '<span>vs semana pasada</span>', '', 2, diasUltimos7(state.stakes))}
-        ${kpi('Regalitos', regalos.act, delta(regalos.act, regalos.prev) + '<span>vs semana pasada</span>', 'gold', 3, diasUltimos7(state.gifts))}
+        ${kpi('Stakes vendidos', ventas.length, '<span>esta semana</span>', 'gold', 3, diasUltimos7((state.stakeSales || []).map((s)=>({ date:s.day }))))}
       </div>
 
       <div class="pm-row">
@@ -131,8 +125,8 @@
           </div>
         </div>
         <div class="card">
-          <div class="card-title">VIP por vencer <span class="pm-pill ${porVencer.length ? 'warn' : ''}" style="margin-left:6px;">próximos 7 días</span></div>
-          ${porVencer.length ? `<div class="pm-list">${porVencer.slice(0, 6).map(({ v, d })=>`<div class="pm-li"><div class="pm-av">${E((v.name || '?').trim().charAt(0).toUpperCase())}</div><div><div class="n">${E(v.name || 'Sin nombre')}</div><div class="m">${E(v.contact || '')}</div></div><div class="r"><span class="pm-pill ${d <= 2 ? 'bad' : 'warn'}">${d === 0 ? 'vence hoy' : 'en ' + d + ' d'}</span></div></div>`).join('')}</div>` : '<div class="pm-empty">Nadie vence en los próximos 7 días.</div>'}
+          <div class="card-title">Mejores clientes <span class="pm-pill" style="margin-left:6px;">recarga más alta</span></div>
+          ${topCli.length ? `<div class="pm-list">${topCli.map((c)=>`<div class="pm-li"><div class="pm-av">${E((c.nombre || '?').trim().charAt(0).toUpperCase())}</div><div><div class="n">${E(c.nombre || 'Sin nombre')}</div><div class="m">${E(c.telefono || '')}${clienteTieneTg(c) ? ' · Telegram ✅' : ''}</div></div><div class="r"><span class="pm-pill ${clienteNivel(c).id === 'vip' ? 'warn' : ''}">${E(fmtMoney(c.montoMax))}</span></div></div>`).join('')}</div>` : '<div class="pm-empty">Aún no has puesto montos de recarga en Clientes.</div>'}
         </div>
       </div>
 
@@ -142,8 +136,8 @@
           ${recientes.length ? `<div class="pm-list">${recientes.map((b)=>{ const rs = resumen(b.pick, b.odds); return `<div class="pm-li"><div class="pm-av" style="font-size:11px;">${E(b._t)}</div><div class="pm-mid"><div class="n">${E(rs.titulo || '-')}</div><div class="m">${b.event && limpiar(b.event).length < 60 ? E(limpiar(b.event)) + ' · ' : ''}${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(b.date))}</div></div><div class="r"><span class="badge ${E(b.result)}">${E(resultLabel(b.result))}</span></div></div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no hay apuestas registradas.</div>'}
         </div>
         <div class="card">
-          <div class="card-title">Últimos regalitos</div>
-          ${regRec.length ? `<div class="pm-list">${regRec.map((g)=>{ const rs = resumen(g.pick, g.odds); return `<div class="pm-li"><div class="pm-av">🎁</div><div class="pm-mid"><div class="n">${E(rs.titulo)}</div><div class="m">${E(g.recipient || 'Grupo general')} · ${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(g.date))}</div></div>${g.result ? `<div class="r"><span class="badge ${E(g.result)}">${E(resultLabel(g.result))}</span></div>` : ''}</div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no has registrado regalitos.</div>'}
+          <div class="card-title">Últimos stakes de pago</div>
+          ${stakeRec.length ? `<div class="pm-list">${stakeRec.map((s)=>{ const rs = resumen(s.description || s.seleccion || s.event, s.odds); return `<div class="pm-li"><div class="pm-av">💰</div><div class="pm-mid"><div class="n">${E(rs.titulo || 'Stake de pago')}</div><div class="m">${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(s.date))}</div></div>${s.result ? `<div class="r"><span class="badge ${E(s.result)}">${E(resultLabel(s.result))}</span></div>` : ''}</div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no hay stakes registrados.</div>'}
         </div>
       </div>
       <div style="text-align:center; margin:26px 0 90px;"><button type="button" class="btn secondary" id="pmBorrarHist" style="font-size:12px; opacity:.7;">🗑 Borrar historial de apuestas</button></div>`;

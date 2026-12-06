@@ -1063,13 +1063,11 @@
     <div class="nav-item active" data-view="dashboard" title="Inicio"><span class="nav-icon" data-ico="dashboard"></span><span class="nav-label">Inicio</span></div>
     <div class="nav-item" data-view="win" title="Win"><span class="nav-icon" data-ico="win"></span><span class="nav-label">Win</span></div>
     <div class="nav-item" data-view="inbox" title="Mensajes por mandar a mano" style="display:none;"><span class="nav-icon" data-ico="bandeja"></span><span class="nav-label">Por mandar</span><span class="nav-alert" id="navAlert-inbox" style="display:none;"></span></div>
-    <div class="nav-item" data-view="vips" title="Miembros"><span class="nav-icon" data-ico="miembros"></span><span class="nav-label">Miembros</span><span class="nav-alert" id="navAlert-vips" style="display:none;"></span></div>
+    <div class="nav-item" data-view="clientes" title="Clientes"><span class="nav-icon" data-ico="miembros"></span><span class="nav-label">Clientes</span></div>
     <div class="nav-item" data-view="freeBets" title="Gratis"><span class="nav-icon" data-ico="gratis"></span><span class="nav-label">Gratis</span></div>
-    <div class="nav-item" data-view="vipBets" title="VIP"><span class="nav-icon" data-ico="vip"></span><span class="nav-label">VIP</span></div>
     <div class="nav-item" data-view="ganadas" title="Apuestas ganadas"><span class="nav-icon" data-ico="ganadas"></span><span class="nav-label">Ganadas</span></div>
     <div class="nav-item" data-view="stakes" title="Stakes"><span class="nav-icon" data-ico="stakes"></span><span class="nav-label">Stakes</span></div>
     <div class="nav-item" data-view="stakeSales" title="Ventas"><span class="nav-icon" data-ico="ventas"></span><span class="nav-label">Ventas</span></div>
-    <div class="nav-item" data-view="gifts" title="Regalitos"><span class="nav-icon" data-ico="regalitos"></span><span class="nav-label">Regalitos</span></div>
     <div class="nav-item" data-view="finance" title="Cuadre"><span class="nav-icon" data-ico="cuadre"></span><span class="nav-label">Cuadre</span></div>
     <div class="nav-item nav-logout" id="logoutBtn" title="Cerrar sesión"><span class="nav-icon" data-ico="salir"></span><span class="nav-label">Salir</span></div>
   </nav>
@@ -1157,7 +1155,7 @@ function maskPhone(phone){
   if(digits.length <= 2) return '*'.repeat(digits.length);
   return '*'.repeat(digits.length-2) + digits.slice(-2);
 }
-const SHEET_NAMES = { vips: 'VIPs', freeBets: 'ApuestasGratis', vipBets: 'ApuestasVIP', liveBets: 'ApuestasLive', stakes: 'Stakes', stakeSales: 'VentaStakes', stakeSections: 'SeccionesStakes', gifts: 'Regalitos', financeMovements: 'CuadreMovimientos', winOutbox: 'WinBandeja', winReminders: 'WinRecordatorios', winMemory: 'WinMemoria', winTemplates: 'WinPlantillas', winDifusion: 'WinDifusion', winGanadas: 'WinGanadasGuardadas', payReservadas: 'PayReservadas' };
+const SHEET_NAMES = { vips: 'VIPs', freeBets: 'ApuestasGratis', vipBets: 'ApuestasVIP', liveBets: 'ApuestasLive', stakes: 'Stakes', stakeSales: 'VentaStakes', stakeSections: 'SeccionesStakes', gifts: 'Regalitos', financeMovements: 'CuadreMovimientos', winOutbox: 'WinBandeja', winReminders: 'WinRecordatorios', winMemory: 'WinMemoria', winTemplates: 'WinPlantillas', winDifusion: 'WinDifusion', winGanadas: 'WinGanadasGuardadas', payReservadas: 'PayReservadas', clientes: 'Clientes' };
 
 // ---------- Corte del panel (25-oct-2026, 7:20am Ecuador) ----------
 // El panel NO muestra lo que se registró antes de este momento en estas listas (miembros VIP,
@@ -1200,7 +1198,7 @@ const FINANCE_DAILY_NOTE_PREFIX = 'Saldo inicial del día';
 const FINANCE_LATEST_BASE = {};
 
 let state = {
-  vips: [], freeBets: [], vipBets: [], liveBets: [], stakes: [], stakeSales: [], stakeSections: [], gifts: [], financeMovements: [], winOutbox: [], novedades: [], winReminders: [], winMemory: [], winTemplates: [], winDifusion: [], winGanadas: [], payReservadas: [], vipSearch: {}, stakeSectionId: '', failedKeys: [], financeAccountFilter: '',
+  vips: [], freeBets: [], vipBets: [], liveBets: [], stakes: [], stakeSales: [], stakeSections: [], gifts: [], financeMovements: [], winOutbox: [], novedades: [], winReminders: [], winMemory: [], winTemplates: [], winDifusion: [], winGanadas: [], payReservadas: [], clientes: [], vipSearch: {}, stakeSectionId: '', failedKeys: [], financeAccountFilter: '',
   view: 'dashboard', loaded: false, syncError: false, role: 'admin',
   filters: { vips:{from:'',to:''}, freeBets:{from:'',to:''}, vipBets:{from:'',to:''}, liveBets:{from:'',to:''}, stakes:{from:'',to:''}, gifts:{from:'',to:''}, financeMovements:{from:'',to:''} }
 };
@@ -1264,6 +1262,9 @@ function coerceRow(key, row){
   }
   if(key === 'winGanadas'){
     return { id:String(row.id||''), date:String(row.date||'').slice(0,10), caption:String(row.caption||''), imageUrl:String(row.imageUrl||''), grupos:String(row.grupos||''), status:row.status||'pendiente', publishedAt:String(row.publishedAt||'') };
+  }
+  if(key === 'clientes'){
+    return { id:String(row.id||''), nombre:String(row.nombre||''), telefono:String(row.telefono||''), cedula:String(row.cedula||''), ciudad:String(row.ciudad||''), telegramId:String(row.telegramId||''), telegramUser:String(row.telegramUser||''), montoMax:Number(row.montoMax)||0, ultimaRecarga:String(row.ultimaRecarga||'').slice(0,10), notas:String(row.notas||''), origen:String(row.origen||'manual'), createdAt:String(row.createdAt||''), updatedAt:String(row.updatedAt||'') };
   }
   if(key === 'payReservadas'){
     return { id:String(row.id||''), creada:String(row.creada||''), cupo:String(row.cupo||''), cuota:String(row.cuota||''), json:String(row.json||'') };
@@ -2444,6 +2445,7 @@ function sectionTotal(secId){
 }
 // Registros viejos (creados antes de existir las secciones) se agrupan por día en una sección "Stake".
 async function migrateStakeSales(){
+  clientesImportarVips().catch(()=>{});
   const legacy = state.stakeSales.filter(s=>!s.sectionId);
   if(!legacy.length) return;
   const byDay = {};
@@ -3701,19 +3703,16 @@ function renderWin(){
         <div class="win-qg" style="--c:#E6C068;">
           <div class="win-qg-t">Apuestas</div>
           <div class="win-qrow">
-            <button class="win-quick-btn" id="winQuickApuestaVipBtn" type="button">${winIcon('trofeo')}<span>Apuesta VIP</span></button>
             <button class="win-quick-btn" id="winQuickApuestaGratisBtn" type="button">${winIcon('trofeo')}<span>Apuesta gratis</span></button>
             <button class="win-quick-btn" id="winQuickApuestaLiveBtn" type="button">${winIcon('trofeo')}<span>Apuesta live</span></button>
             <button class="win-quick-btn" id="winQuickGanadaBtn" type="button">${winIcon('trofeo')}<span>Apuesta ganada</span></button>
           </div>
         </div>
         <div class="win-qg" style="--c:#E6C068;">
-          <div class="win-qg-t">Stakes y regalitos</div>
+          <div class="win-qg-t">Stake de pago</div>
           <div class="win-qrow">
             <button class="win-quick-btn" id="winQuickStakeBtn" type="button">${winIcon('testimonio')}<span>Anuncio stake de pago</span></button>
-            <button class="win-quick-btn" id="winQuickRegalitoBtn" type="button">${winIcon('regalo')}<span>Regalito del día</span></button>
             <button class="win-quick-btn" id="winQuickCanalStakeBtn" type="button">${winIcon('testimonio')}<span>Enviar stake al canal</span></button>
-            <button class="win-quick-btn" id="winQuickCanalRegBtn" type="button">${winIcon('regalo')}<span>Enviar pick del regalito al canal</span></button>
           </div>
         </div>
         <div class="win-qg" style="--c:#E6C068;">
@@ -3777,16 +3776,16 @@ function renderWin(){
   document.getElementById('winQuickMensajeBtn').onclick = ()=>{ playWinSfx('action'); openWinMensajeForm(); };
   document.getElementById('winQuickComunicadoBtn').onclick = ()=>{ playWinSfx('action'); openWinContentForm('', ['Gratis 1','Gratis 2','Gratis 3'], 'Mandar comunicado'); };
   document.getElementById('winQuickStakeBtn').onclick = ()=>{ playWinSfx('action'); openStakePagoUploadModal(); };
-  document.getElementById('winQuickApuestaVipBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['VIP'], WIN_FIJO.vip); };
+  if(document.getElementById('winQuickApuestaVipBtn')) document.getElementById('winQuickApuestaVipBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['VIP'], WIN_FIJO.vip); };
   document.getElementById('winQuickApuestaGratisBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['Gratis 1','Gratis 2','Gratis 3'], WIN_FIJO.gratis); };
   document.getElementById('winQuickApuestaLiveBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['Gratis 1','Gratis 2','Gratis 3'], WIN_FIJO.live); };
   document.getElementById('winQuickGanadaBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('ganada',''); };
   document.getElementById('winQuickPartidosBtn').onclick = ()=>{ playWinSfx('action'); openPartidosDiaModal(); };
-  document.getElementById('winQuickRegalitoBtn').onclick = ()=>{ playWinSfx('action'); openRegalitoDiaModal(); };
+  if(document.getElementById('winQuickRegalitoBtn')) document.getElementById('winQuickRegalitoBtn').onclick = ()=>{ playWinSfx('action'); openRegalitoDiaModal(); };
   document.getElementById('winQuickFlyersBtn').onclick = ()=>{ playWinSfx('action'); openFlyersSemanaModal(); };
   document.getElementById('winQuickReporteBtn').onclick = ()=>{ playWinSfx('action'); openReporteRendimientoModal(); };
   document.getElementById('winQuickCanalStakeBtn').onclick = ()=>{ playWinSfx('action'); openCanalTgModal('stake'); };
-  document.getElementById('winQuickCanalRegBtn').onclick = ()=>{ playWinSfx('action'); openCanalTgModal('regalito'); };
+  if(document.getElementById('winQuickCanalRegBtn')) document.getElementById('winQuickCanalRegBtn').onclick = ()=>{ playWinSfx('action'); openCanalTgModal('regalito'); };
   winPowerRefresh = actualizarPower;
   actualizarPower();
   winFxInit();
@@ -9907,6 +9906,229 @@ function tomarPay(i, fotoPropia){
   (fotoPropia ? Promise.resolve(fotoPropia) : payBoletoFile(x)).then(f=>{ if(!f || !document.getElementById('winDropzone')) return; winPendingFile = f; const pv = document.getElementById('winDropPreview'); if(pv) pv.innerHTML = `<img src="${fotoPropia ? URL.createObjectURL(fotoPropia) : payBoletoDataUrl(x)}" style="max-width:100%; max-height:220px; border-radius:8px; margin-top:10px;"><div style="font-size:11px; color:var(--muted); margin-top:4px;">Foto del boleto (puedes cambiarla subiendo otra)</div>`; });
 }
 
+/* ---------- CLIENTES (dic-2026) ----------
+   Base de clientes con su recarga más alta (el nivel sale solo de ese monto) para mandarles
+   promociones por Telegram. Ya no hay VIP ni regalitos: los ex-miembros VIP se copian aquí solos
+   (sus datos en la hoja VIPs NO se tocan). Telegram solo deja escribirle a quien abrió el bot una
+   vez: por eso cada cliente se "conecta" con el link del bot (botón "Link para conectar Telegram"). */
+const CLIENTE_NIVELES = [
+  { id:'vip',    nombre:'VIP',    min:100, color:'#E6C068' },
+  { id:'fuerte', nombre:'Fuerte', min:50,  color:'#D9A441' },
+  { id:'medio',  nombre:'Medio',  min:20,  color:'#B9A27A' },
+  { id:'nuevo',  nombre:'Bajo',   min:0.01, color:'#8A8070' },
+  { id:'sin',    nombre:'Sin monto', min:0, color:'#5E5A52' }
+];
+function clienteNivel(c){ const m = Number(c && c.montoMax) || 0; return CLIENTE_NIVELES.find(n=>m >= n.min) || CLIENTE_NIVELES[CLIENTE_NIVELES.length-1]; }
+function clientesVisibles(){ return (state.clientes || []).filter(c=>c.origen !== 'borrado'); }
+function clienteTieneTg(c){ return /^\d{4,}$/.test(String(c && c.telegramId || '').trim()); }
+const cliEsc = (s)=>String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const cliTel9 = (s)=>String(s||'').replace(/\D/g,'').slice(-9);
+
+// Copia a los ex-miembros VIP (TODOS, también los de antes del corte) a Clientes. Id fijo "vip_<id>":
+// aunque corra en varios aparatos a la vez, nunca se duplica. No borra ni cambia nada en la hoja VIPs.
+let clientesImportando = false;
+async function clientesImportarVips(){
+  if(clientesImportando || state.failedKeys.includes('clientes')) return;
+  clientesImportando = true;
+  try{
+    const r = await fetch(`${SHEETS_API_URL}?sheet=${SHEET_NAMES.vips}&_=${Date.now()}`);
+    const vips = ((await r.json()).data || []).map(row=>coerceRow('vips', row));
+    const ids = new Set(state.clientes.map(c=>c.id));
+    const tels = new Map(state.clientes.filter(c=>cliTel9(c.telefono)).map(c=>[cliTel9(c.telefono), c]));
+    let cambios = 0;
+    vips.forEach(v=>{
+      if(!v.id || ids.has('vip_' + v.id)) return;
+      const t9 = cliTel9(v.contact);
+      const ya = t9 && tels.get(t9);
+      if(ya){ // mismo teléfono ya está: solo se completa su Telegram si le falta
+        if(!clienteTieneTg(ya) && v.telegramId){ ya.telegramId = v.telegramId; cambios++; }
+        return;
+      }
+      const c = { id:'vip_' + v.id, nombre:v.name || '', telefono:v.contact || '', cedula:v.cedula || '', ciudad:v.city || '', telegramId:v.telegramId || '', telegramUser:'', montoMax:0, ultimaRecarga:'', notas:['Ex-miembro VIP (' + (v.plan || 'mensual') + ', ingresó ' + (v.joinDate || '-') + ')', v.notes].filter(Boolean).join(' · '), origen:'vip', createdAt:new Date().toISOString(), updatedAt:'' };
+      state.clientes.push(c); ids.add(c.id); if(t9) tels.set(t9, c); cambios++;
+    });
+    if(cambios){ await persist('clientes'); if(state.view === 'clientes') render(); }
+  }catch(e){ console.error('Importar VIPs a clientes', e); }
+  finally{ clientesImportando = false; }
+}
+
+function renderClientes(){
+  state.cliQ = state.cliQ || ''; state.cliNivel = state.cliNivel || 'todos';
+  const norm = t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const todos = clientesVisibles().sort((a,b)=>(Number(b.montoMax)||0) - (Number(a.montoMax)||0) || String(a.nombre).localeCompare(String(b.nombre)));
+  const conTg = todos.filter(clienteTieneTg).length;
+  const cuenta = (id)=>todos.filter(c=>clienteNivel(c).id === id).length;
+  const nq = norm(state.cliQ.trim());
+  const rows = todos.filter(c=>{
+    if(state.cliNivel === 'sintg' && clienteTieneTg(c)) return false;
+    if(state.cliNivel !== 'todos' && state.cliNivel !== 'sintg' && clienteNivel(c).id !== state.cliNivel) return false;
+    return !nq || norm(c.nombre).includes(nq) || norm(c.telefono).includes(nq) || norm(c.cedula).includes(nq) || norm(c.telegramUser).includes(nq);
+  });
+  const chip = (id, txt, n)=>`<button type="button" class="btn ${state.cliNivel === id ? '' : 'secondary'} small" data-clinivel="${id}">${txt}${n != null ? ' · ' + n : ''}</button>`;
+  document.getElementById('main').innerHTML = `
+    <div class="toolbar">
+      <div>
+        <div class="page-title">Clientes</div>
+        <div class="page-sub">${todos.length} clientes · ${conTg} con Telegram conectado · ${cuenta('vip')} nivel VIP</div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn" id="cliNuevoBtn">+ Nuevo cliente</button>
+        <button class="btn" id="cliDifusionBtn">📣 Mensaje por Telegram</button>
+        <button class="btn secondary" id="cliLinkBtn">🔗 Link para conectar Telegram</button>
+        <button class="btn secondary" id="cliCsvBtn">Exportar CSV</button>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:4px 0 14px;">
+      <input id="cliBuscar" placeholder="Buscar nombre, teléfono, cédula..." value="${cliEsc(state.cliQ)}" style="flex:1; min-width:200px; height:37px; padding:0 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--text);">
+      ${chip('todos', 'Todos', todos.length)}
+      ${CLIENTE_NIVELES.map(n=>chip(n.id, n.nombre, cuenta(n.id))).join('')}
+      ${chip('sintg', 'Sin Telegram', todos.length - conTg)}
+    </div>
+    <div style="font-size:12px; color:var(--muted); margin:-6px 0 12px;">Nivel según la recarga más alta: VIP $100 o más · Fuerte $50 a $99 · Medio $20 a $49 · Bajo menos de $20.</div>
+    <div class="card" style="overflow-x:auto;">
+      ${rows.length ? `<table><thead><tr><th>Nombre</th><th>Teléfono</th><th>Telegram</th><th>Recarga más alta</th><th>Nivel</th><th>Notas</th><th></th></tr></thead><tbody>
+        ${rows.map(c=>{ const n = clienteNivel(c); return `<tr>
+          <td><b>${cliEsc(c.nombre || '-')}</b>${c.ciudad ? `<div style="font-size:11px; color:var(--muted);">${cliEsc(c.ciudad)}</div>` : ''}</td>
+          <td class="mono">${cliEsc(c.telefono || '-')}</td>
+          <td>${clienteTieneTg(c) ? `<span style="color:#43D9A0;">✅ Conectado</span>${c.telegramUser ? `<div style="font-size:11px; color:var(--muted);">@${cliEsc(c.telegramUser)}</div>` : ''}` : '<span style="color:var(--muted);">—</span>'}</td>
+          <td class="mono"><b>${Number(c.montoMax) ? fmtMoney(c.montoMax) : '-'}</b>${c.ultimaRecarga ? `<div style="font-size:11px; color:var(--muted);">${fmtDate(c.ultimaRecarga)}</div>` : ''}</td>
+          <td><span class="badge" style="background:${n.color}22; color:${n.color}; border:1px solid ${n.color}66;">${n.nombre}</span></td>
+          <td style="font-size:12px; color:var(--muted); max-width:240px;">${cliEsc(c.notas || '')}</td>
+          <td style="white-space:nowrap;"><button class="btn secondary small" data-cliedit="${cliEsc(c.id)}">Editar</button> <button class="btn secondary small" data-clidel="${cliEsc(c.id)}" title="Borrar">🗑</button></td>
+        </tr>`; }).join('')}
+      </tbody></table>` : `<div class="empty">${todos.length ? 'Nadie coincide con ese filtro.' : 'Aún no hay clientes. Los ex-miembros VIP se copian solos en unos segundos; también puedes agregar con "+ Nuevo cliente".'}</div>`}
+    </div>`;
+  const b = document.getElementById('cliBuscar');
+  b.oninput = ()=>{ state.cliQ = b.value; const pos = b.selectionStart; renderClientes(); const nb = document.getElementById('cliBuscar'); nb.focus(); try{ nb.setSelectionRange(pos, pos); }catch(e){} };
+  document.querySelectorAll('[data-clinivel]').forEach(el=>el.onclick = ()=>{ state.cliNivel = el.dataset.clinivel; renderClientes(); });
+  document.querySelectorAll('[data-cliedit]').forEach(el=>el.onclick = ()=>openClienteForm(el.dataset.cliedit));
+  document.querySelectorAll('[data-clidel]').forEach(el=>el.onclick = ()=>borrarCliente(el.dataset.clidel));
+  document.getElementById('cliNuevoBtn').onclick = ()=>openClienteForm(null);
+  document.getElementById('cliDifusionBtn').onclick = openClientesDifusion;
+  document.getElementById('cliLinkBtn').onclick = copiarLinkClientes;
+  document.getElementById('cliCsvBtn').onclick = ()=>exportCSV('clientes');
+}
+
+function openClienteForm(editId){
+  const c = editId ? state.clientes.find(x=>x.id === editId) : null;
+  const v = (k)=>cliEsc(c ? c[k] || '' : '');
+  openModal(`
+    <h3>${c ? 'Editar cliente' : 'Nuevo cliente'}</h3>
+    <div class="field"><label>Nombre</label><input id="c-nombre" placeholder="Nombre y apellido" value="${v('nombre')}"></div>
+    <div class="field"><label>Teléfono (WhatsApp)</label><input id="c-tel" placeholder="0999999999" inputmode="tel" value="${v('telefono')}"></div>
+    <div class="field"><label>Recarga más alta ($)</label><input id="c-monto" type="number" min="0" step="0.01" placeholder="0.00" value="${c && Number(c.montoMax) ? Number(c.montoMax) : ''}"></div>
+    ${c ? `<div class="field"><label>¿Recargó hoy? Escribe el monto (si es más alto que el récord, lo reemplaza)</label><input id="c-recarga" type="number" min="0" step="0.01" placeholder="Ej: 80"></div>` : ''}
+    <div class="field"><label>Cédula</label><input id="c-cedula" value="${v('cedula')}"></div>
+    <div class="field"><label>Ciudad</label><input id="c-ciudad" value="${v('ciudad')}"></div>
+    <div class="field"><label>Usuario de Telegram (opcional)</label><input id="c-tguser" placeholder="@usuario" value="${v('telegramUser')}"></div>
+    <div style="font-size:12px; color:var(--muted); margin:-4px 0 10px;">${c && clienteTieneTg(c) ? '✅ Su Telegram ya está conectado: le llegan las difusiones.' : 'Para que le lleguen las difusiones, mándale el link de "Conectar Telegram" y que toque Iniciar.'}</div>
+    <div class="field"><label>Notas</label><textarea id="c-notas" placeholder="Casa donde juega, cada cuánto recarga, etc.">${v('notas')}</textarea></div>
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn" id="c-guardar">Guardar</button>
+    </div>`);
+  document.getElementById('c-guardar').onclick = async ()=>{
+    const nombre = document.getElementById('c-nombre').value.trim();
+    const telefono = document.getElementById('c-tel').value.trim();
+    if(!nombre && !telefono) return alert('Pon al menos el nombre o el teléfono.');
+    const t9 = cliTel9(telefono);
+    const dup = t9 && clientesVisibles().find(x=>x.id !== editId && cliTel9(x.telefono) === t9);
+    if(dup && !confirm(`Ya existe un cliente con ese teléfono: ${dup.nombre || dup.telefono}.\n¿Guardar igual?`)) return;
+    let montoMax = Number(document.getElementById('c-monto').value) || 0;
+    const rec = document.getElementById('c-recarga'), hoy = winGanFechaMas(0);
+    let ultimaRecarga = c ? c.ultimaRecarga || '' : '';
+    if(rec && Number(rec.value) > 0){ ultimaRecarga = hoy; if(Number(rec.value) > montoMax) montoMax = Number(rec.value); }
+    else if(!c && montoMax > 0) ultimaRecarga = hoy;
+    const data = { nombre, telefono, montoMax, ultimaRecarga, cedula: document.getElementById('c-cedula').value.trim(), ciudad: document.getElementById('c-ciudad').value.trim(), telegramUser: document.getElementById('c-tguser').value.trim().replace(/^@/, ''), notas: document.getElementById('c-notas').value.trim(), updatedAt: new Date().toISOString() };
+    if(c) Object.assign(c, data);
+    else state.clientes.push(Object.assign({ id: uid(), telegramId:'', origen:'manual', createdAt: new Date().toISOString() }, data));
+    closeModal(); render();
+    await persist('clientes');
+  };
+}
+
+async function borrarCliente(id){
+  const c = state.clientes.find(x=>x.id === id); if(!c) return;
+  if(!confirm(`¿Borrar a ${c.nombre || c.telefono || 'este cliente'} de Clientes?\n\n(Si era miembro VIP, sus datos siguen guardados en la hoja VIPs del Excel.)`)) return;
+  state.clientes = state.clientes.filter(x=>x.id !== id);
+  // marcar el ex-VIP como borrado para que no se vuelva a copiar solo
+  if(String(id).indexOf('vip_') === 0){ state.clientes.push({ id, nombre:c.nombre, telefono:'', cedula:'', ciudad:'', telegramId:'', telegramUser:'', montoMax:0, ultimaRecarga:'', notas:'', origen:'borrado', createdAt:c.createdAt, updatedAt:new Date().toISOString() }); }
+  render();
+  await persist('clientes', String(id).indexOf('vip_') === 0 ? {} : { deletedIds:[id] });
+}
+
+async function clientesBotInfo(){
+  const r = await fetch('/api/win-enviar', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ modo:'clientes_info' }) });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok || !j.link) throw new Error(j.error || 'El bot no respondió.');
+  return j;
+}
+async function copiarLinkClientes(){
+  const btn = document.getElementById('cliLinkBtn'); const txt = btn ? btn.textContent : '';
+  if(btn){ btn.disabled = true; btn.textContent = 'Buscando el link...'; }
+  try{
+    const j = await clientesBotInfo();
+    const msg = `🔥 *PAYWIN* 🔥\nActiva tus promociones por Telegram 👇\n${j.link}\nToca *INICIAR* y luego *Compartir mi número*. ¡Listo! ✅`;
+    openModal(`
+      <h3>Link para conectar Telegram</h3>
+      <p style="color:var(--muted); font-size:13px; margin-top:0;">Telegram solo deja que el bot le escriba a quien lo abrió una vez. Mándale este link al cliente (por WhatsApp o en tus grupos): toca <b>Iniciar</b>, comparte su número y queda conectado. Si ya estaba en Clientes, se le pega su Telegram; si no, se crea solo y te llega un aviso.</p>
+      <div class="field"><label>Link</label><input id="cliLinkInp" readonly value="${cliEsc(j.link)}"></div>
+      <div class="field"><label>Mensaje listo para pegar</label><textarea id="cliLinkMsg" rows="5">${cliEsc(msg)}</textarea></div>
+      <div class="modal-actions">
+        <button class="btn secondary" onclick="closeModal()">Cerrar</button>
+        <button class="btn secondary" id="cliCopiarLink">Copiar link</button>
+        <button class="btn" id="cliCopiarMsg">Copiar mensaje</button>
+      </div>`);
+    const copiar = async (t, b)=>{ try{ await navigator.clipboard.writeText(t); b.textContent = '✅ Copiado'; }catch(e){ prompt('Copia esto:', t); } };
+    document.getElementById('cliCopiarLink').onclick = (e)=>copiar(j.link, e.target);
+    document.getElementById('cliCopiarMsg').onclick = (e)=>copiar(document.getElementById('cliLinkMsg').value, e.target);
+  }catch(e){ alert('No pude traer el link del bot: ' + e.message); }
+  if(btn){ btn.disabled = false; btn.textContent = txt; }
+}
+
+function openClientesDifusion(){
+  const conTg = clientesVisibles().filter(clienteTieneTg);
+  const niveles = CLIENTE_NIVELES.map(n=>({ ...n, n: conTg.filter(c=>clienteNivel(c).id === n.id).length }));
+  openModal(`
+    <h3>📣 Mensaje por Telegram a clientes</h3>
+    <p style="color:var(--muted); font-size:13px; margin-top:0;">Llega por privado a los clientes con Telegram conectado (${conTg.length} de ${clientesVisibles().length}). Usa *asteriscos* para negrita.</p>
+    <div class="field"><label>¿A quién?</label>
+      <div style="display:flex; flex-wrap:wrap; gap:10px;">${niveles.map(n=>`<label style="display:flex; align-items:center; gap:6px; font-size:13px; text-transform:none; letter-spacing:0;"><input type="checkbox" class="cliDifNivel" value="${n.id}" ${n.n ? 'checked' : ''}> ${n.nombre} (${n.n})</label>`).join('')}</div>
+    </div>
+    <div class="field"><label>Mensaje</label><textarea id="cliDifTxt" rows="7" placeholder="Ej: 🔥 *PROMO DE HOY* 🔥 ..."></textarea></div>
+    <div class="field"><label>Imagen (opcional)</label><input type="file" id="cliDifImg" accept="image/*"><div id="cliDifPrev"></div></div>
+    <div id="cliDifInfo" style="font-size:13px; color:var(--accent); margin:6px 0;"></div>
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn" id="cliDifEnviar">Enviar</button>
+    </div>`);
+  let imagen = null;
+  const destinatarios = ()=>{ const sel = Array.from(document.querySelectorAll('.cliDifNivel:checked')).map(x=>x.value); return conTg.filter(c=>sel.includes(clienteNivel(c).id)); };
+  const info = ()=>{ const n = destinatarios().length; document.getElementById('cliDifInfo').textContent = `Se mandará a ${n} cliente${n === 1 ? '' : 's'}.`; document.getElementById('cliDifEnviar').textContent = `Enviar a ${n}`; };
+  document.querySelectorAll('.cliDifNivel').forEach(x=>x.onchange = info); info();
+  document.getElementById('cliDifImg').onchange = async (e)=>{
+    const f = e.target.files && e.target.files[0]; imagen = null; document.getElementById('cliDifPrev').innerHTML = '';
+    if(!f) return;
+    try{ const im = await fileToCompressedImage(f, 1280, 0.85); imagen = { base64: im.base64, mediaType: im.mediaType }; document.getElementById('cliDifPrev').innerHTML = `<img src="${im.previewUrl}" style="max-width:100%; max-height:200px; border-radius:8px; margin-top:8px;">`; }
+    catch(err){ alert(err.message); }
+  };
+  document.getElementById('cliDifEnviar').onclick = async (e)=>{
+    const texto = document.getElementById('cliDifTxt').value.trim();
+    const lista = destinatarios();
+    if(!texto && !imagen) return alert('Escribe el mensaje o sube una imagen.');
+    if(!lista.length) return alert('No hay clientes con Telegram conectado en los niveles que marcaste.');
+    if(!confirm(`¿Mandar este mensaje por Telegram a ${lista.length} cliente${lista.length === 1 ? '' : 's'}?\n\nNo se puede deshacer.`)) return;
+    const b = e.target; b.disabled = true; b.textContent = 'Enviando...';
+    try{
+      const r = await fetch('/api/win-enviar', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ modo:'clientes_difusion', texto, imagen, ids: lista.map(c=>c.telegramId), titulo: texto.split('\n')[0].replace(/[*_]/g, '').slice(0, 40) }) });
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(j.error || 'El bot no respondió.');
+      closeModal();
+      alert(`✅ Listo: el bot está mandando el mensaje a ${j.total} cliente${j.total === 1 ? '' : 's'}.\nCuando termine te llega el resumen por Telegram.`);
+    }catch(err){ b.disabled = false; info(); alert('No se pudo mandar: ' + err.message); }
+  };
+}
+
 /* ---------- ROUTER ---------- */
 function render(){
   if(!state.loaded) return;
@@ -9919,6 +10141,7 @@ function render(){
   else if(state.view==='reminders') renderReminders();
   else if(state.view==='factory') renderFactory();
   else if(state.view==='ganadas') renderWinGanadas();
+  else if(state.view==='clientes') renderClientes();
   else if(state.view==='vips') renderVipGroup('vips', 'Miembros VIP');
   else if(state.view==='freeBets') renderPicks('freeBets', 'Apuestas Gratis');
   else if(state.view==='vipBets') renderPicks('vipBets', 'Apuestas VIP');
@@ -10000,7 +10223,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '4 dic, 01:25';
+const PANEL_VERSION = '5 dic, clientes';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
@@ -10070,21 +10293,16 @@ const PANEL_VERSION = '4 dic, 01:25';
     const { ini, fin } = semana(), ini0 = ini - 7 * DIA;
     const cuenta = (arr)=>({ act:arr.filter((x)=>enRango(x.date, ini, fin)).length, prev:arr.filter((x)=>enRango(x.date, ini0, ini - 1)).length });
 
-    // VIPs
-    let activos = 0, inactivos = 0; const porVencer = [];
-    const hoyISO = new Date().toISOString().slice(0, 10);
-    (state.vips || []).forEach((v)=>{
-      if(effectiveStatus(v, 'vips') === 'active'){
-        activos++;
-        const exp = computeExpiration(v, 'vips');
-        if(exp){ const d = Math.ceil((new Date(exp) - new Date(hoyISO)) / DIA); if(d >= 0 && d <= 7) porVencer.push({ v, d }); }
-      } else inactivos++;
-    });
-    porVencer.sort((a, b)=>a.d - b.d);
+    // Clientes (ya no hay VIP ni regalitos: dic-2026)
+    const clientes = typeof clientesVisibles === 'function' ? clientesVisibles() : [];
+    const cliTg = clientes.filter((c)=>clienteTieneTg(c)).length;
+    const cliVip = clientes.filter((c)=>clienteNivel(c).id === 'vip').length;
+    const topCli = clientes.filter((c)=>Number(c.montoMax) > 0).sort((a, b)=>Number(b.montoMax) - Number(a.montoMax)).slice(0, 6);
+    const ventas = (state.stakeSales || []).filter((s)=>enRango(String(s.day || '').slice(0, 10), ini, fin));
 
-    const gratis = cuenta(state.freeBets), stakes = cuenta(state.stakes), regalos = cuenta(state.gifts);
+    const gratis = cuenta(state.freeBets), stakes = cuenta(state.stakes);
     const grupos = [
-      { n:'Gratis', a:state.freeBets }, { n:'VIP', a:state.vipBets }, { n:'Live', a:state.liveBets }, { n:'Stakes', a:state.stakes }
+      { n:'Gratis', a:state.freeBets }, { n:'Live', a:state.liveBets }, { n:'Stakes', a:state.stakes }
     ].map((g)=>{
       const sem = g.a.filter((x)=>enRango(x.date, ini, fin)), gan = sem.filter((x)=>x.result === 'won').length, per = sem.filter((x)=>x.result === 'lost').length;
       return { n:g.n, gan, per, tot:sem.length, pct: (gan + per) ? Math.round(gan * 100 / (gan + per)) : null };
@@ -10107,9 +10325,9 @@ const PANEL_VERSION = '4 dic, 01:25';
     return { titulo: titulo.length > 46 ? titulo.slice(0, 45) + '…' : titulo, odds: o };
   };
     const recientes = [].concat(
-      (state.vipBets || []).map((b)=>({ ...b, _t:'VIP' })), (state.freeBets || []).map((b)=>({ ...b, _t:'Gratis' })), (state.liveBets || []).map((b)=>({ ...b, _t:'Live' }))
+      (state.freeBets || []).map((b)=>({ ...b, _t:'Gratis' })), (state.liveBets || []).map((b)=>({ ...b, _t:'Live' }))
     ).sort((a, b)=>new Date(b.date) - new Date(a.date)).slice(0, 6);
-    const regRec = [...(state.gifts || [])].sort((a, b)=>new Date(b.date) - new Date(a.date)).slice(0, 4);
+    const stakeRec = [...(state.stakes || [])].sort((a, b)=>new Date(b.date) - new Date(a.date)).slice(0, 4);
 
     const kpi = (etq, val, sub, cls, id, vals)=>`<div class="card pm-kpi"><div class="l">${etq}</div><div class="v score-value ${cls || ''}">${val}</div><div class="s">${sub}</div>${vals ? spark(vals, id) : ''}</div>`;
 
@@ -10122,17 +10340,16 @@ const PANEL_VERSION = '4 dic, 01:25';
         <div class="pm-actions">
           <span class="pm-chip" onclick="pmIr('win')">✦ Win</span>
           <span class="pm-chip" onclick="pmIr('freeBets')">Apuesta gratis</span>
-          <span class="pm-chip" onclick="pmIr('vipBets')">Apuesta VIP</span>
-          <span class="pm-chip" onclick="pmIr('vips')">Miembros</span>
-          <span class="pm-chip" onclick="pmIr('gifts')">Regalitos</span>
+          <span class="pm-chip" onclick="pmIr('stakes')">Stakes</span>
+          <span class="pm-chip" onclick="pmIr('clientes')">Clientes</span>
         </div>
       </div>
 
       <div class="pm-kpis">
-        ${kpi('VIPs activos', activos, inactivos > 0 ? `<span class="pm-pill bad">${inactivos} vencido${inactivos > 1 ? 's' : ''}</span>` : '<span class="pm-delta up">todos al día</span>' + (porVencer.length ? `<span class="pm-pill warn">${porVencer.length} por vencer</span>` : ''), 'gold', 0, diasUltimos7((state.vips || []).map((v)=>({ date:v.joinDate }))))}
+        ${kpi('Clientes', clientes.length, `<span class="pm-pill">${cliTg} con Telegram</span>` + (cliVip ? `<span class="pm-pill warn">${cliVip} nivel VIP</span>` : ''), 'gold', 0, null)}
         ${kpi('Apuestas gratis', gratis.act, delta(gratis.act, gratis.prev) + '<span>vs semana pasada</span>', '', 1, diasUltimos7(state.freeBets))}
         ${kpi('Stakes', stakes.act, delta(stakes.act, stakes.prev) + '<span>vs semana pasada</span>', '', 2, diasUltimos7(state.stakes))}
-        ${kpi('Regalitos', regalos.act, delta(regalos.act, regalos.prev) + '<span>vs semana pasada</span>', 'gold', 3, diasUltimos7(state.gifts))}
+        ${kpi('Stakes vendidos', ventas.length, '<span>esta semana</span>', 'gold', 3, diasUltimos7((state.stakeSales || []).map((s)=>({ date:s.day }))))}
       </div>
 
       <div class="pm-row">
@@ -10151,8 +10368,8 @@ const PANEL_VERSION = '4 dic, 01:25';
           </div>
         </div>
         <div class="card">
-          <div class="card-title">VIP por vencer <span class="pm-pill ${porVencer.length ? 'warn' : ''}" style="margin-left:6px;">próximos 7 días</span></div>
-          ${porVencer.length ? `<div class="pm-list">${porVencer.slice(0, 6).map(({ v, d })=>`<div class="pm-li"><div class="pm-av">${E((v.name || '?').trim().charAt(0).toUpperCase())}</div><div><div class="n">${E(v.name || 'Sin nombre')}</div><div class="m">${E(v.contact || '')}</div></div><div class="r"><span class="pm-pill ${d <= 2 ? 'bad' : 'warn'}">${d === 0 ? 'vence hoy' : 'en ' + d + ' d'}</span></div></div>`).join('')}</div>` : '<div class="pm-empty">Nadie vence en los próximos 7 días.</div>'}
+          <div class="card-title">Mejores clientes <span class="pm-pill" style="margin-left:6px;">recarga más alta</span></div>
+          ${topCli.length ? `<div class="pm-list">${topCli.map((c)=>`<div class="pm-li"><div class="pm-av">${E((c.nombre || '?').trim().charAt(0).toUpperCase())}</div><div><div class="n">${E(c.nombre || 'Sin nombre')}</div><div class="m">${E(c.telefono || '')}${clienteTieneTg(c) ? ' · Telegram ✅' : ''}</div></div><div class="r"><span class="pm-pill ${clienteNivel(c).id === 'vip' ? 'warn' : ''}">${E(fmtMoney(c.montoMax))}</span></div></div>`).join('')}</div>` : '<div class="pm-empty">Aún no has puesto montos de recarga en Clientes.</div>'}
         </div>
       </div>
 
@@ -10162,8 +10379,8 @@ const PANEL_VERSION = '4 dic, 01:25';
           ${recientes.length ? `<div class="pm-list">${recientes.map((b)=>{ const rs = resumen(b.pick, b.odds); return `<div class="pm-li"><div class="pm-av" style="font-size:11px;">${E(b._t)}</div><div class="pm-mid"><div class="n">${E(rs.titulo || '-')}</div><div class="m">${b.event && limpiar(b.event).length < 60 ? E(limpiar(b.event)) + ' · ' : ''}${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(b.date))}</div></div><div class="r"><span class="badge ${E(b.result)}">${E(resultLabel(b.result))}</span></div></div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no hay apuestas registradas.</div>'}
         </div>
         <div class="card">
-          <div class="card-title">Últimos regalitos</div>
-          ${regRec.length ? `<div class="pm-list">${regRec.map((g)=>{ const rs = resumen(g.pick, g.odds); return `<div class="pm-li"><div class="pm-av">🎁</div><div class="pm-mid"><div class="n">${E(rs.titulo)}</div><div class="m">${E(g.recipient || 'Grupo general')} · ${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(g.date))}</div></div>${g.result ? `<div class="r"><span class="badge ${E(g.result)}">${E(resultLabel(g.result))}</span></div>` : ''}</div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no has registrado regalitos.</div>'}
+          <div class="card-title">Últimos stakes de pago</div>
+          ${stakeRec.length ? `<div class="pm-list">${stakeRec.map((s)=>{ const rs = resumen(s.description || s.seleccion || s.event, s.odds); return `<div class="pm-li"><div class="pm-av">💰</div><div class="pm-mid"><div class="n">${E(rs.titulo || 'Stake de pago')}</div><div class="m">${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(s.date))}</div></div>${s.result ? `<div class="r"><span class="badge ${E(s.result)}">${E(resultLabel(s.result))}</span></div>` : ''}</div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no hay stakes registrados.</div>'}
         </div>
       </div>
       <div style="text-align:center; margin:26px 0 90px;"><button type="button" class="btn secondary" id="pmBorrarHist" style="font-size:12px; opacity:.7;">🗑 Borrar historial de apuestas</button></div>`;

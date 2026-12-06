@@ -124,6 +124,26 @@ module.exports = async function handler(req, res) {
       return;
     }
 
+    // Clientes: link para conectar su Telegram y difusión masiva por Telegram (la manda el bot de Railway).
+    if (modo === 'clientes_info') {
+      const botRes = await fetch(`${base}/clientes/info`, { headers: { 'x-api-key': botKey } });
+      const data = await botRes.json().catch(() => ({}));
+      if (!botRes.ok) { res.status(502).json({ error: data.error || 'El bot no respondió (¿ya se actualizó en Railway?).' }); return; }
+      res.status(200).json(data);
+      return;
+    }
+    if (modo === 'clientes_difusion') {
+      const botRes = await fetch(`${base}/clientes/difusion`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': botKey },
+        body: JSON.stringify({ texto: String(body.texto || ''), imagen: body.imagen || null, ids: Array.isArray(body.ids) ? body.ids : [], titulo: String(body.titulo || '') })
+      });
+      const data = await botRes.json().catch(() => ({}));
+      if (!botRes.ok) { res.status(502).json({ error: data.error || 'El bot no pudo empezar la difusión.' }); return; }
+      res.status(200).json(data);
+      return;
+    }
+
     if (modo === 'regalito_url') {
       res.status(200).json({ url: `${base}/regalito` });
       return;

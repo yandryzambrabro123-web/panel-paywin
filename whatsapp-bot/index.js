@@ -172,6 +172,7 @@ require('./alertas').montar(stakes, () => ({ conectado: connected, desde: descon
 require('./numero').montar(stakes); // seguro del número del CTA en cada envío a grupos
 require('./espera').montar(stakes); // /espera y botón "Sacar de espera y dar link"
 require('./pay').montar(app, stakes, { requireApiKey }); // registro VIP (Telegram) + salida automática de vencidos
+require('./clientes').montar(app, stakes, { requireApiKey }); // Clientes: conectar su Telegram (/start cliente) + difusión masiva por Telegram
 
 function requireApiKey(req, res, next) {
   if (!API_KEY) {
