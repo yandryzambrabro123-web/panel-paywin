@@ -1092,7 +1092,7 @@ function panelCerrarSesion(){
 }
 (function(){
   const fetchOriginal = window.fetch.bind(window);
-  let avisado = false;
+  let avisado = false, avisoApi = false;
   window.fetch = function(input, init){
     let esSheets = false, esLectura = false;
     try{
@@ -1119,13 +1119,15 @@ function panelCerrarSesion(){
       }
     }catch(e){}
     const p = fetchOriginal(input, init);
+    // Una función de Win (/api) que dice "no autorizado" YA NO cierra la sesión (eso causaba el bucle
+    // de "Tu sesión venció" justo después de entrar): solo avisa una vez cuál función falló.
     if(typeof input === 'string' && input.indexOf('/api/') === 0){
+      const ruta = input.split('?')[0];
       p.then((r)=>{
-        if(r.status === 401 && !avisado){
-          avisado = true;
-          panelCerrarSesion();
-          alert('Tu sesión venció. Vuelve a entrar con tu usuario y contraseña.');
-          location.reload();
+        if(r.status === 401 && !avisoApi){
+          avisoApi = true;
+          console.warn('401 en', ruta, '| pase:', panelPase() ? 'sí' : 'no');
+          alert('Win no aceptó el pase de sesión en ' + ruta + (panelPase() ? '' : ' (no hay pase guardado)') + '.\n\nEl panel sigue abierto. Mándale una captura de este aviso a Claude.');
         }
       }).catch(()=>{});
     }
@@ -1133,6 +1135,10 @@ function panelCerrarSesion(){
       p.then((r)=>{ try{ r.clone().json().then((j)=>{
         if(j && j.error === 'no autorizado' && !avisado){
           avisado = true;
+          const hoja = (String(input).match(/[?&]sheet=([^&]*)/) || [])[1] || '?';
+          // Recién entraste (menos de 2 min): el pase es nuevo, no puede estar vencido -> no te saca, solo avisa.
+          const reciente = Date.now() - Number(sessionStorage.getItem('panelLoginAt') || 0) < 120000;
+          if(reciente){ alert('El Google Sheet no aceptó el pase recién creado (hoja ' + decodeURIComponent(hoja) + ').\n\nMándale una captura de este aviso a Claude.'); return; }
           panelCerrarSesion();
           alert('Tu sesión venció. Vuelve a entrar con tu usuario y contraseña.');
           location.reload();
@@ -11036,6 +11042,7 @@ async function attemptLogin(){
     const json = await res.json();
     if(json.ok){
       if(json.token) localStorage.setItem('panelPase', json.token);
+      try{ sessionStorage.setItem('panelLoginAt', String(Date.now())); }catch(e){}
       localStorage.setItem('panelVipAuth', 'true');
       localStorage.setItem('panelRole', 'admin');
       enterApp('admin');
