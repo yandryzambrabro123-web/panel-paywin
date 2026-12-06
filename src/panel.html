@@ -7362,6 +7362,7 @@ async function submitWinBet(kind, opts){
   winPreset = { tipo: tipoSel, ganada: ganadaSel };
   const grupos = opts.grupos || getCheckedWinGroups('f-winGroups');
   const code = opts.code !== undefined ? opts.code : (document.getElementById('f-winCode') ? document.getElementById('f-winCode').value.trim() : '');
+  winCodigoApuesta = String(code || '').replace(/\s+/g, ' ').trim();
   if(!grupos.length){ alert('Marca a qué grupo va.'); return; }
   if(opts.file) winPendingFile = opts.file;
   if(!winPendingFile){ alert('Sube la captura primero.'); return; }
@@ -7764,6 +7765,7 @@ function winCorregirTel(texto){
     return d === WIN_TELEFONO ? m : WIN_TELEFONO;
   });
 }
+let winCodigoApuesta = ''; // el "Código" escrito en el formulario de la apuesta (va en la 2ª línea de la apuesta gratis)
 function winAsegurarCTA(texto, kind, grupos){
   let t = winCorregirTel(texto);
   if(kind === 'mensaje') return String(t || '').trim(); // solo comunicar: sin CTA, sin teléfono, sin link de referidos ni Masparley
@@ -7771,7 +7773,8 @@ function winAsegurarCTA(texto, kind, grupos){
   if(kind === 'nueva_apuesta'){
     const key = winKeyGanadaDeGrupos(lista) || ((winPreset && WIN_TITULO_NUEVA[winPreset.tipo]) ? winPreset.tipo : '');
     // 6 dic 2026: la apuesta gratis va SOLO con "APUESTA GRATIS" y abajo los 2 links (canal de stakes + Más Parley). Nada más.
-    if(key === 'freeBets') return winMayusculas(winAsegurarMasparley(winNegrita('APUESTA GRATIS')));
+    // 2ª línea: "CÓDIGO: <lo que pusiste en Código> ✅" (si lo dejas vacío: "CÓDIGO ✅").
+    if(key === 'freeBets') return winMayusculas(winAsegurarMasparley(winNegrita('APUESTA GRATIS') + '\n' + (winCodigoApuesta ? `CÓDIGO: ${winCodigoApuesta} ✅` : 'CÓDIGO ✅')));
     t = winTituloNuevaTexto(t, key);
   }
   else if(kind === 'ganada'){ const k = winKeyGanadaDeGrupos(lista); if(k) t = winTituloGanadaTexto(t, k); }
@@ -11031,7 +11034,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, apuesta gratis solo titulo';
+const PANEL_VERSION = '6 dic, apuesta gratis con codigo';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
