@@ -7768,7 +7768,12 @@ function winAsegurarCTA(texto, kind, grupos){
   let t = winCorregirTel(texto);
   if(kind === 'mensaje') return String(t || '').trim(); // solo comunicar: sin CTA, sin teléfono, sin link de referidos ni Masparley
   const lista = Array.isArray(grupos) ? grupos : String(grupos||'').split(',').map(x=>x.trim()).filter(Boolean);
-  if(kind === 'nueva_apuesta') t = winTituloNuevaTexto(t, winKeyGanadaDeGrupos(lista) || ((winPreset && WIN_TITULO_NUEVA[winPreset.tipo]) ? winPreset.tipo : ''));
+  if(kind === 'nueva_apuesta'){
+    const key = winKeyGanadaDeGrupos(lista) || ((winPreset && WIN_TITULO_NUEVA[winPreset.tipo]) ? winPreset.tipo : '');
+    // 6 dic 2026: la apuesta gratis va SOLO con "APUESTA GRATIS" y abajo los 2 links (canal de stakes + Más Parley). Nada más.
+    if(key === 'freeBets') return winMayusculas(winAsegurarMasparley(winNegrita('APUESTA GRATIS')));
+    t = winTituloNuevaTexto(t, key);
+  }
   else if(kind === 'ganada'){ const k = winKeyGanadaDeGrupos(lista); if(k) t = winTituloGanadaTexto(t, k); }
   const final = winAsegurarMasparley(winAsegurarCTABase(t, kind, grupos));
   return (kind === 'nueva_apuesta' || kind === 'ganada') ? winMayusculas(final) : final;
@@ -11026,7 +11031,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, copies con contexto';
+const PANEL_VERSION = '6 dic, apuesta gratis solo titulo';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
