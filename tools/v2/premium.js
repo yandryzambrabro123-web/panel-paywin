@@ -54,7 +54,6 @@
     const clientes = typeof clientesVisibles === 'function' ? clientesVisibles() : [];
     const cliTg = clientes.filter((c)=>clienteTieneTg(c)).length;
     const cliVip = clientes.filter((c)=>clienteNivel(c).id === 'vip').length;
-    const topCli = clientes.filter((c)=>Number(c.montoMax) > 0).sort((a, b)=>Number(b.montoMax) - Number(a.montoMax)).slice(0, 6);
     // Agencias del operador (meta del NORTE: 100 agencias)
     const META_AGENCIAS = 100;
     const nAg = (state.agencias || []).length, pctAg = Math.min(100, Math.round(nAg / META_AGENCIAS * 100));
@@ -128,19 +127,15 @@
           </div>
         </div>
         <div class="card">
-          <div class="card-title">Mejores clientes <span class="pm-pill" style="margin-left:6px;">recarga más alta</span></div>
-          ${topCli.length ? `<div class="pm-list">${topCli.map((c)=>`<div class="pm-li"><div class="pm-av">${E((c.nombre || '?').trim().charAt(0).toUpperCase())}</div><div><div class="n">${E(c.nombre || 'Sin nombre')}</div><div class="m">${E(c.telefono || '')}${clienteTieneTg(c) ? ' · Telegram ✅' : ''}</div></div><div class="r"><span class="pm-pill ${clienteNivel(c).id === 'vip' ? 'warn' : ''}">${E(fmtMoney(c.montoMax))}</span></div></div>`).join('')}</div>` : '<div class="pm-empty">Aún no has puesto montos de recarga en Clientes.</div>'}
+          <div class="card-title">Últimos stakes de pago</div>
+          ${stakeRec.length ? `<div class="pm-list">${stakeRec.map((s)=>{ const rs = resumen(s.description || s.seleccion || s.event, s.odds); return `<div class="pm-li"><div class="pm-av">💰</div><div class="pm-mid"><div class="n">${E(rs.titulo || 'Stake de pago')}</div><div class="m">${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(s.date))}</div></div>${s.result ? `<div class="r"><span class="badge ${E(s.result)}">${E(resultLabel(s.result))}</span></div>` : ''}</div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no hay stakes registrados.</div>'}
         </div>
       </div>
 
       <div class="pm-row">
-        <div class="card">
+        <div class="card" style="grid-column:1/-1;">
           <div class="card-title">Últimas apuestas</div>
           ${recientes.length ? `<div class="pm-list">${recientes.map((b)=>{ const rs = resumen(b.pick, b.odds); return `<div class="pm-li"><div class="pm-av" style="font-size:11px;">${E(b._t)}</div><div class="pm-mid"><div class="n">${E(rs.titulo || '-')}</div><div class="m">${b.event && limpiar(b.event).length < 60 ? E(limpiar(b.event)) + ' · ' : ''}${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(b.date))}</div></div><div class="r"><span class="badge ${E(b.result)}">${E(resultLabel(b.result))}</span></div></div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no hay apuestas registradas.</div>'}
-        </div>
-        <div class="card">
-          <div class="card-title">Últimos stakes de pago</div>
-          ${stakeRec.length ? `<div class="pm-list">${stakeRec.map((s)=>{ const rs = resumen(s.description || s.seleccion || s.event, s.odds); return `<div class="pm-li"><div class="pm-av">💰</div><div class="pm-mid"><div class="n">${E(rs.titulo || 'Stake de pago')}</div><div class="m">${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(s.date))}</div></div>${s.result ? `<div class="r"><span class="badge ${E(s.result)}">${E(resultLabel(s.result))}</span></div>` : ''}</div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no hay stakes registrados.</div>'}
         </div>
       </div>
       <div style="text-align:center; margin:26px 0 90px;"><button type="button" class="btn secondary" id="pmBorrarHist" style="font-size:12px; opacity:.7;">🗑 Borrar historial de apuestas</button></div>`;

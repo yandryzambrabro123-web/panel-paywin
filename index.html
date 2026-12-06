@@ -9997,6 +9997,7 @@ function renderClientes(){
         <div class="page-sub">${todos.length} clientes · ${conTg} con el bot · ${todos.filter(c=>c.respondio).length} respondieron · ${cuenta('vip')} nivel VIP</div>
       </div>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn secondary" onclick="privadoCerrar()" title="Cerrar la sección con candado">🔒 Bloquear</button>
         <button class="btn" id="cliNuevoBtn">+ Nuevo cliente</button>
         <button class="btn" id="cliDifusionBtn">📣 Difusión masiva</button>
         <button class="btn secondary" id="cliCuentaBtn">👤 Cuenta de Telegram</button>
@@ -10267,6 +10268,7 @@ function renderAgencias(){
         <div class="page-sub">${ags.length} agencia${ags.length === 1 ? '' : 's'} con el operador PAYWIN · 1X2 MASPARLEY</div>
       </div>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn secondary" onclick="privadoCerrar()" title="Cerrar la sección con candado">🔒 Bloquear</button>
         <button class="btn" id="agNuevaBtn">+ Nueva agencia</button>
         <button class="btn" id="agMesBtn">Registrar comisiones del mes</button>
       </div>
@@ -10647,6 +10649,49 @@ async function openAgReporte(agId){
   armar();
 }
 
+/* ---------- CANDADO de Clientes y Agencias (Google Authenticator, dic-2026) ----------
+   Para que nadie alrededor vea clientes, montos ni comisiones. Se abre con el código de 6 números de
+   Google Authenticator (lo revisa Vercel con TOTP_SECRET; el código no está en el panel).
+   Se vuelve a cerrar solo: al salir a otra sección, al cerrar la pestaña o tras 10 min sin tocar nada. */
+const PRIVADAS = ['clientes', 'agencias'];
+const PRIV_MIN = 10;
+function privadoAbierto(){ return Number(sessionStorage.getItem('privHasta') || 0) > Date.now(); }
+function privadoRenovar(){ if(privadoAbierto()) sessionStorage.setItem('privHasta', String(Date.now() + PRIV_MIN * 60000)); }
+function privadoCerrar(){ sessionStorage.removeItem('privHasta'); if(PRIVADAS.includes(state.view)){ closeModal(); render(); } }
+['click', 'keydown', 'touchstart'].forEach(ev=>document.addEventListener(ev, ()=>{ if(PRIVADAS.includes(state.view)) privadoRenovar(); }, { passive:true }));
+setInterval(()=>{
+  if(!PRIVADAS.includes(state.view)){ sessionStorage.removeItem('privHasta'); return; } // salió de Clientes/Agencias: se cierra
+  if(!privadoAbierto() && !document.getElementById('privCod')) privadoCerrar();
+}, 5000);
+function renderCandado(){
+  document.getElementById('main').innerHTML = `
+    <div style="max-width:380px; margin:70px auto; text-align:center;">
+      <div style="font-size:46px;">🔒</div>
+      <div class="page-title" style="margin:8px 0 6px;">Sección privada</div>
+      <div style="color:var(--muted); font-size:13.5px; margin-bottom:18px;">Abre <b>Google Authenticator</b> en tu celular y escribe el código de 6 números de <b>PAYWIN Panel</b>.</div>
+      <input id="privCod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="width:200px; text-align:center; font-size:28px; letter-spacing:8px; padding:10px; border-radius:12px; border:1px solid var(--border); background:var(--surface); color:var(--text);">
+      <div id="privErr" style="color:#ff7a7a; font-size:13px; min-height:20px; margin:10px 0;"></div>
+      <button class="btn" id="privBtn" style="min-width:200px;">Abrir</button>
+      <div style="color:var(--muted); font-size:11.5px; margin-top:16px;">Se vuelve a cerrar al salir de la sección o tras ${PRIV_MIN} min sin usarla.</div>
+    </div>`;
+  const inp = document.getElementById('privCod'), btn = document.getElementById('privBtn');
+  const probar = async ()=>{
+    const codigo = inp.value.replace(/\D/g, '');
+    if(codigo.length !== 6){ document.getElementById('privErr').textContent = 'Son 6 números.'; return; }
+    btn.disabled = true; btn.textContent = 'Revisando...';
+    try{
+      const r = await fetch('/api/win-enviar', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ modo:'totp_verificar', codigo }) });
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(j.error || 'No se pudo revisar el código.');
+      sessionStorage.setItem('privHasta', String(Date.now() + PRIV_MIN * 60000));
+      render();
+    }catch(e){ document.getElementById('privErr').textContent = e.message; inp.value = ''; inp.focus(); btn.disabled = false; btn.textContent = 'Abrir'; }
+  };
+  btn.onclick = probar;
+  inp.oninput = ()=>{ inp.value = inp.value.replace(/\D/g, '').slice(0, 6); if(inp.value.length === 6) probar(); };
+  setTimeout(()=>inp.focus(), 50);
+}
+
 /* ---------- ROUTER ---------- */
 function render(){
   if(!state.loaded) return;
@@ -10659,8 +10704,8 @@ function render(){
   else if(state.view==='reminders') renderReminders();
   else if(state.view==='factory') renderFactory();
   else if(state.view==='ganadas') renderWinGanadas();
-  else if(state.view==='clientes') renderClientes();
-  else if(state.view==='agencias') renderAgencias();
+  else if(state.view==='clientes') (privadoAbierto() ? renderClientes() : renderCandado());
+  else if(state.view==='agencias') (privadoAbierto() ? renderAgencias() : renderCandado());
   else if(state.view==='vips') renderVipGroup('vips', 'Miembros VIP');
   else if(state.view==='freeBets') renderPicks('freeBets', 'Apuestas Gratis');
   else if(state.view==='vipBets') renderPicks('vipBets', 'Apuestas VIP');
@@ -10742,7 +10787,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, meta agencias';
+const PANEL_VERSION = '6 dic, candado';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
@@ -10816,7 +10861,6 @@ const PANEL_VERSION = '6 dic, meta agencias';
     const clientes = typeof clientesVisibles === 'function' ? clientesVisibles() : [];
     const cliTg = clientes.filter((c)=>clienteTieneTg(c)).length;
     const cliVip = clientes.filter((c)=>clienteNivel(c).id === 'vip').length;
-    const topCli = clientes.filter((c)=>Number(c.montoMax) > 0).sort((a, b)=>Number(b.montoMax) - Number(a.montoMax)).slice(0, 6);
     // Agencias del operador (meta del NORTE: 100 agencias)
     const META_AGENCIAS = 100;
     const nAg = (state.agencias || []).length, pctAg = Math.min(100, Math.round(nAg / META_AGENCIAS * 100));
@@ -10890,19 +10934,15 @@ const PANEL_VERSION = '6 dic, meta agencias';
           </div>
         </div>
         <div class="card">
-          <div class="card-title">Mejores clientes <span class="pm-pill" style="margin-left:6px;">recarga más alta</span></div>
-          ${topCli.length ? `<div class="pm-list">${topCli.map((c)=>`<div class="pm-li"><div class="pm-av">${E((c.nombre || '?').trim().charAt(0).toUpperCase())}</div><div><div class="n">${E(c.nombre || 'Sin nombre')}</div><div class="m">${E(c.telefono || '')}${clienteTieneTg(c) ? ' · Telegram ✅' : ''}</div></div><div class="r"><span class="pm-pill ${clienteNivel(c).id === 'vip' ? 'warn' : ''}">${E(fmtMoney(c.montoMax))}</span></div></div>`).join('')}</div>` : '<div class="pm-empty">Aún no has puesto montos de recarga en Clientes.</div>'}
+          <div class="card-title">Últimos stakes de pago</div>
+          ${stakeRec.length ? `<div class="pm-list">${stakeRec.map((s)=>{ const rs = resumen(s.description || s.seleccion || s.event, s.odds); return `<div class="pm-li"><div class="pm-av">💰</div><div class="pm-mid"><div class="n">${E(rs.titulo || 'Stake de pago')}</div><div class="m">${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(s.date))}</div></div>${s.result ? `<div class="r"><span class="badge ${E(s.result)}">${E(resultLabel(s.result))}</span></div>` : ''}</div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no hay stakes registrados.</div>'}
         </div>
       </div>
 
       <div class="pm-row">
-        <div class="card">
+        <div class="card" style="grid-column:1/-1;">
           <div class="card-title">Últimas apuestas</div>
           ${recientes.length ? `<div class="pm-list">${recientes.map((b)=>{ const rs = resumen(b.pick, b.odds); return `<div class="pm-li"><div class="pm-av" style="font-size:11px;">${E(b._t)}</div><div class="pm-mid"><div class="n">${E(rs.titulo || '-')}</div><div class="m">${b.event && limpiar(b.event).length < 60 ? E(limpiar(b.event)) + ' · ' : ''}${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(b.date))}</div></div><div class="r"><span class="badge ${E(b.result)}">${E(resultLabel(b.result))}</span></div></div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no hay apuestas registradas.</div>'}
-        </div>
-        <div class="card">
-          <div class="card-title">Últimos stakes de pago</div>
-          ${stakeRec.length ? `<div class="pm-list">${stakeRec.map((s)=>{ const rs = resumen(s.description || s.seleccion || s.event, s.odds); return `<div class="pm-li"><div class="pm-av">💰</div><div class="pm-mid"><div class="n">${E(rs.titulo || 'Stake de pago')}</div><div class="m">${rs.odds ? 'cuota <span class="pm-num">' + rs.odds.toFixed(2) + '</span> · ' : ''}${E(fmtDate(s.date))}</div></div>${s.result ? `<div class="r"><span class="badge ${E(s.result)}">${E(resultLabel(s.result))}</span></div>` : ''}</div>`; }).join('')}</div>` : '<div class="pm-empty">Aún no hay stakes registrados.</div>'}
         </div>
       </div>
       <div style="text-align:center; margin:26px 0 90px;"><button type="button" class="btn secondary" id="pmBorrarHist" style="font-size:12px; opacity:.7;">🗑 Borrar historial de apuestas</button></div>`;

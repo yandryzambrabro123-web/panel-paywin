@@ -61,6 +61,17 @@ module.exports = async function handler(req, res) {
     return;
   }
 
+  // Google Authenticator (dic-2026): candado de Clientes y Agencias. La clave vive solo en Vercel (TOTP_SECRET).
+  if ((req.body || {}).modo === 'totp_verificar') {
+    const secreto = String(process.env.TOTP_SECRET || '').trim();
+    if (!secreto) { res.status(500).json({ error: 'Falta TOTP_SECRET en Vercel.' }); return; }
+    const codigo = String((req.body || {}).codigo || '').replace(/\D/g, '');
+    const ok = codigo.length === 6 && [-1, 0, 1].some((d) => totp(secreto, Math.floor(Date.now() / 30000) + d) === codigo);
+    if (!ok) await new Promise((r) => setTimeout(r, 1200)); // frena a quien intente adivinar
+    res.status(ok ? 200 : 401).json(ok ? { ok: true } : { error: 'Código incorrecto. Mira el número nuevo en Google Authenticator.' });
+    return;
+  }
+
   const botUrl = process.env.WA_BOT_URL;
   const botKey = process.env.WA_BOT_API_KEY;
   if (!botUrl || !botKey) {
@@ -279,3 +290,15 @@ module.exports = async function handler(req, res) {
     res.status(500).json({ error: 'No se pudo conectar con el bot de WhatsApp.' });
   }
 };
+
+// Código de 6 números de Google Authenticator (TOTP estándar: SHA-1, 30 segundos)
+function totp(base32, contador) {
+  const alf = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const ch of base32.replace(/=+$/, '').toUpperCase()) { const v = alf.indexOf(ch); if (v >= 0) bits += v.toString(2).padStart(5, '0'); }
+  const clave = Buffer.from((bits.match(/.{8}/g) || []).map((b) => parseInt(b, 2)));
+  const buf = Buffer.alloc(8); buf.writeBigUInt64BE(BigInt(contador));
+  const h = require('crypto').createHmac('sha1', clave).update(buf).digest();
+  const o = h[h.length - 1] & 15;
+  return String(((h.readUInt32BE(o) & 0x7fffffff) % 1000000)).padStart(6, '0');
+}
