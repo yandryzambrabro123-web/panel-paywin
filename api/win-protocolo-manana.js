@@ -18,6 +18,8 @@ const { autorizar } = require('./_auth');
 // WinPlantillas de siempre -- lo mismo que usa Win para "manda la publicidad de..."), con
 // estos nombres FIJOS. Así se pueden actualizar las imágenes (por ejemplo si cambia la de
 // "beneficios recargar") desde el panel, sin tocar ningún código:
+//   (6 dic 2026: ahora son 3 piezas con imagen y texto FIJOS en este archivo: buenos días,
+//   recargas y retiros, sé agente -> Gratis 1, 2 y 3. Lo de abajo es cómo era antes.)
 //   "protocolo buenos días"         -> Gratis 1, Gratis 2, Gratis 3 y VIP
 //   "protocolo recargas y retiros"  -> Gratis 1, Gratis 2, Gratis 3
 //   "protocolo beneficios recargar" -> Gratis 1, Gratis 2, Gratis 3
@@ -39,11 +41,11 @@ const GRATIS_JIDS = [
 ];
 const VIP_JID = '120363411532196622@g.us';
 
+// 6 dic 2026: protocolo nuevo de 3 piezas (artes negro y dorado). Ya no van VIP, beneficios/regalito ni apuesta gratis.
 const PROTOCOLO_STEPS = [
-  { nombre: 'protocolo buenos días', destinos: [...GRATIS_JIDS, VIP_JID] },
+  { nombre: 'protocolo buenos días', destinos: GRATIS_JIDS },
   { nombre: 'protocolo recargas y retiros', destinos: GRATIS_JIDS },
-  { nombre: 'protocolo beneficios recargar', destinos: GRATIS_JIDS },
-  { nombre: 'protocolo apuesta gratis', destinos: GRATIS_JIDS }
+  { nombre: 'protocolo se agente', destinos: GRATIS_JIDS }
 ];
 
 const norm = s => (s || '').toLowerCase().trim();
@@ -144,10 +146,37 @@ function conMasparley(texto) {
 
 // Imágenes FIJAS de piezas del protocolo: si un paso está aquí, sale esta foto (el texto sigue siendo el de la publicidad guardada).
 // "beneficios recargar" = la foto del Regalito del día (recarga mínima + stakes gratis + VIP), subida el 22 nov 2026.
-const IMAGEN_FIJA = { 'protocolo beneficios recargar': 'https://panel-paywin.vercel.app/protocolo-beneficios.jpg' };
+const IMAGEN_FIJA = {
+  'protocolo buenos días': 'https://panel-paywin.vercel.app/protocolo-buenos-dias.jpg',
+  'protocolo recargas y retiros': 'https://panel-paywin.vercel.app/protocolo-recargas-retiros.jpg',
+  'protocolo se agente': 'https://panel-paywin.vercel.app/protocolo-se-agente.jpg'
+};
+// Textos FIJOS (cortos, con el link de Más Parley). El número se cambia solo por el que esté "en uso" en Win -> Números.
+const TEXTO_FIJO = {
+  'protocolo buenos días': `☀️ *¡Buenos días, comunidad PAYWIN!*
+Arrancamos el día con todo 💪
+
+📲 Recargas y retiros: *0963966434*
+🔴 Regístrate en *Más Parley* 👉 ${MASPARLEY_LINK}`,
+  'protocolo recargas y retiros': `💰 *RECARGAS Y RETIROS*
+Recargas desde *$1* · Retiros desde *$5*
+Más 1x2 · Ecuabet · Ecuazino ⚡ Rápido y seguro
+
+📲 Escríbenos: *0963966434*
+🔴 ¿Sin cuenta? Regístrate en *Más Parley* 👉 ${MASPARLEY_LINK}`,
+  'protocolo se agente': `🏆 *DEJA DE SER SOLO UN JUGADOR*
+Sé agente de *Más Parley* con PAYWIN:
+✅ Sube de nivel
+✅ Administra tu propia plataforma
+✅ Genera ingresos con cada recarga y retiro
+
+📲 Escríbeme y crea tu agencia: *0963966434*
+🔴 ${MASPARLEY_LINK}`
+};
 
 async function enviarPaso(step, templates, botUrl, botKey) {
-  const tpl = templates.get(norm(step.nombre));
+  const fijo = TEXTO_FIJO[norm(step.nombre)];
+  const tpl = fijo ? { texto: fijo } : templates.get(norm(step.nombre));
   if (!tpl) return false; // todavía no se guardó esa publicidad -- se salta sin tumbar el resto
   // "imageUrl" es la foto en buena calidad guardada en Vercel Blob (publicidades nuevas);
   // "base64" queda de respaldo solo para publicidades guardadas ANTES de este cambio.
@@ -211,7 +240,7 @@ module.exports = async function handler(req, res) {
       }
       sentSteps.add(norm(step.nombre)); horas[norm(step.nombre)] = horaEc();
       await setDedupeState(today, sentSteps, horas);
-      if (sentSteps.size === PROTOCOLO_STEPS.length) await agregarNovedad('protocolo', 'Protocolo de la mañana completo', 'Ya salieron las 4 piezas del día (buenos días, recargas y retiros, beneficios y apuesta gratis).');
+      if (sentSteps.size === PROTOCOLO_STEPS.length) await agregarNovedad('protocolo', 'Protocolo de la mañana completo', 'Ya salieron las 3 piezas del día (buenos días, recargas y retiros, sé agente).');
       res.status(200).json({ ok: true, skipped: false, paso: step.nombre });
       return;
     }
@@ -251,7 +280,7 @@ module.exports = async function handler(req, res) {
 
     await setDedupeState(today, sentSteps, horas);
     if (sentSteps.size === PROTOCOLO_STEPS.length && enviadosAhora.length) {
-      await agregarNovedad('protocolo', 'Protocolo de la mañana enviado', 'Salieron las 4 piezas del día: buenos días, recargas y retiros, beneficios y apuesta gratis.');
+      await agregarNovedad('protocolo', 'Protocolo de la mañana enviado', 'Salieron las 3 piezas del día: buenos días, recargas y retiros, sé agente.');
     } else if (fallidos.length || missing.length) {
       const partes = [];
       if (enviadosAhora.length) partes.push('Enviado: ' + enviadosAhora.join(', '));

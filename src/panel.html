@@ -3796,7 +3796,7 @@ function renderWin(){
           <div class="wv3-group">
             <div class="wv3-gt"><span>Comunidad</span></div>
             <div class="wv3-tiles">
-              ${tile('winQuickProtocoloBtn', 'sol', 'Protocolo de la mañana', 'Buenos días, recargas y apuesta gratis')}
+              ${tile('winQuickProtocoloBtn', 'sol', 'Protocolo de la mañana', 'Buenos días, recargas y sé agente')}
               ${tile('winQuickPartidosBtn', 'difusion', 'Publicidad del día', 'Partidos del día para los grupos')}
               ${tile('winQuickFlyersBtn', 'imagen', 'Flyers de la semana', 'Armar y mandar los flyers')}
               ${tile('winQuickMensajeBtn', 'difusion', 'Mensaje a la comunidad', 'Texto o imagen a los grupos')}
@@ -3823,7 +3823,7 @@ function renderWin(){
   };
   document.getElementById('winPowerOffBtn').onclick = ()=>{ stopWinListening(); actualizarPower(); };
   document.getElementById('winQuickProtocoloBtn').onclick = async ()=>{
-    if(!confirm('¿Mandar ahora todo el protocolo de la mañana (buenos días, recargas y retiros, beneficios y apuesta gratis) a los grupos? Esto es REAL: les llega a las comunidades. Si lo mandas ahora, el automático de las 8 a. m. de hoy ya NO lo repite.')) return;
+    if(!confirm('¿Mandar ahora todo el protocolo de la mañana (buenos días, recargas y retiros y sé agente) a los grupos? Esto es REAL: les llega a las comunidades. Si lo mandas ahora, el automático de las 8 a. m. de hoy ya NO lo repite.')) return;
     const btn = document.getElementById('winQuickProtocoloBtn'); const txt = btn.querySelector('span').textContent;
     btn.disabled = true; btn.querySelector('span').textContent = 'Mandando...';
     try{
@@ -4959,8 +4959,7 @@ async function handleMandarProtocoloManana(){
 const WIN_PASO_PROTOCOLO_NOMBRES = {
   buenos_dias: 'protocolo buenos días',
   recargas_retiros: 'protocolo recargas y retiros',
-  beneficios_recargar: 'protocolo beneficios recargar',
-  apuesta_gratis: 'protocolo apuesta gratis'
+  se_agente: 'protocolo se agente'
 };
 async function handleMandarPasoProtocoloManana(input){
   const nombre = WIN_PASO_PROTOCOLO_NOMBRES[(input && input.paso) || ''];
@@ -10993,7 +10992,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, manual con link bot';
+const PANEL_VERSION = '6 dic, protocolo nuevo 3 artes';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
