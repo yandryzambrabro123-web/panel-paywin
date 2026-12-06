@@ -2567,7 +2567,6 @@ function renderStakeSales(){
         <button class="btn secondary" id="refreshStakeSalesBtn" title="Actualizar ventas y registros" aria-label="Actualizar" style="width:42px; padding:0; height:42px; display:inline-flex; align-items:center; justify-content:center;"><svg id="refreshStakeIco" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
         ${readOnly ? '' : `<button class="btn secondary" id="vaciarGrupoBtn" style="color:#ff7a7a;">Vaciar grupo</button>
         <button class="btn secondary" id="abrirStakeHoyBtn" title="Abre la sección de venta de hoy y conecta el link de registro">📂 Abrir stake de hoy</button>
-        <button class="btn secondary" id="difusionStakesBtn">Difusión de stakes</button>
         <button class="btn secondary" id="exportStakeSalesBtn">Exportar CSV</button>
         <button class="btn secondary" id="addSectionBtn">+ Nueva sección</button>
         ${cur ? '<button class="btn" id="addStakeSaleBtn">+ Registrar comprador</button>' : ''}`}
@@ -2593,7 +2592,6 @@ function renderStakeSales(){
   if(vgb) vgb.onclick = function(){ vaciarGrupoTg('stake', this); };
   const ash = document.getElementById('abrirStakeHoyBtn');
   if(ash) ash.onclick = function(){ winAbrirStakeHoy(this); };
-  document.getElementById('difusionStakesBtn').onclick = openWinDifusionModal;
   document.getElementById('refreshStakeSalesBtn').onclick = refreshStakeSales;
   const regBtn = document.getElementById('copyRegLinkBtn');
   if(regBtn) regBtn.onclick = async ()=>{
@@ -2726,6 +2724,46 @@ async function toggleStakeSale(id){
 }
 
 /* ---------- CUADRE FINANCIERO ---------- */
+// Subir capturas en lote (6-dic-2026): cada captura va al bot, que lee la operación (recarga, retiro, me recargo, me retiro,
+// pago stake/VIP) y registra las dos partes sin duplicar. Las respuestas, con botones para corregir, llegan al chat del bot.
+function openCuadreCapturas(){
+  openModal(`
+    <h3>📥 Subir capturas de chats</h3>
+    <div style="font-size:12.5px; color:var(--muted); margin-bottom:12px;">Elige una o varias capturas (chat con el cliente, comprobante o pantalla de Más Parley). Win lee cada una y registra solo lo que entra y lo que sale. No se suma dos veces la misma.<br>El resultado de cada una te llega al <b>chat del bot en Telegram</b>, con botones por si algo no es así. Si no entiende una, te pregunta ahí.</div>
+    <div class="field"><input type="file" id="cuCapFiles" accept="image/*" multiple></div>
+    <div class="field"><label>Nota (opcional, aplica a todas)</label><input id="cuCapNota" placeholder="Ej: retiros de pichincha"></div>
+    <div id="cuCapPrev" style="display:flex; flex-wrap:wrap; gap:6px; margin:6px 0;"></div>
+    <div id="cuCapInfo" style="font-size:13px; color:var(--accent); margin:6px 0;"></div>
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closeModal()">Cerrar</button>
+      <button class="btn" id="cuCapEnviar" disabled>Subir</button>
+    </div>`);
+  let archivos = [];
+  const inp = document.getElementById('cuCapFiles'), btn = document.getElementById('cuCapEnviar');
+  inp.onchange = ()=>{
+    archivos = Array.from(inp.files || []).filter(f=>/^image\//.test(f.type));
+    document.getElementById('cuCapPrev').innerHTML = archivos.map(f=>`<img src="${URL.createObjectURL(f)}" style="width:54px; height:54px; object-fit:cover; border-radius:8px; border:1px solid var(--border);">`).join('');
+    btn.disabled = !archivos.length; btn.textContent = archivos.length ? `Subir ${archivos.length} captura${archivos.length === 1 ? '' : 's'}` : 'Subir';
+  };
+  btn.onclick = async ()=>{
+    btn.disabled = true; inp.disabled = true;
+    const info = document.getElementById('cuCapInfo'), nota = document.getElementById('cuCapNota').value.trim();
+    let ok = 0; const fallos = [];
+    for(let i = 0; i < archivos.length; i++){
+      info.textContent = `Subiendo ${i + 1} de ${archivos.length}...`;
+      try{
+        const im = await fileToCompressedImage(archivos[i], 1600, 0.88);
+        const r = await withTimeout(fetch('/api/win-enviar', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ modo:'cuadre_captura', imagen: im.base64, texto: nota }) }), 30000);
+        const j = await r.json().catch(()=>({}));
+        if(!r.ok) throw new Error(j.error || 'el bot no respondió');
+        ok++;
+      }catch(e){ fallos.push(`${archivos[i].name}: ${e.message}`); }
+    }
+    info.innerHTML = `✅ ${ok} captura${ok === 1 ? '' : 's'} enviada${ok === 1 ? '' : 's'} a Win. Te llegan los resultados al chat del bot en Telegram; al final, el resumen del lote. Luego toca <b>🔄 Actualizar</b> aquí.` + (fallos.length ? `<br><span style="color:#ff7a7a;">⚠️ No se subieron: ${fallos.map(cliEsc).join(' · ')}</span>` : '');
+    btn.textContent = 'Listo'; btn.disabled = false; btn.onclick = ()=>{ closeModal(); refreshFinanceData(); };
+  };
+}
+
 function financeAccount(id){ return FINANCE_ACCOUNTS.find(a=>a.id===id); }
 function financeBalance(accountId){
   return state.financeMovements.filter(m=>m.accountId===accountId).reduce((sum,m)=> sum + (m.type==='in' ? Number(m.amount) : -Number(m.amount)), 0);
@@ -2799,6 +2837,7 @@ function renderFinance(){
         <button class="btn secondary" id="addTransferBtn">+ Transferencia (caja → banco)</button>`}
         <button class="btn secondary" id="addMovementBtn">+ Registrar movimiento</button>
         <button class="btn" id="addReceiptBtn">📎 Leer comprobante (IA)</button>
+        <button class="btn" id="cuadreCapturasBtn" title="Sube varias capturas de chats o comprobantes: Win registra solo cada operación">📥 Subir capturas de chats</button>
       </div>
     </div>
 
@@ -2859,6 +2898,7 @@ function renderFinance(){
   document.getElementById('refreshFinanceBtn').onclick = ()=>refreshFinanceData();
   document.getElementById('addMovementBtn').onclick = ()=>openFinanceMovementForm(rerender);
   document.getElementById('addReceiptBtn').onclick = ()=>openFinanceReceiptForm(rerender);
+  document.getElementById('cuadreCapturasBtn').onclick = ()=>openCuadreCapturas();
   document.querySelectorAll('[data-view-receipt]').forEach(img=>img.onclick=()=>openReceiptPhoto(img.src));
   if(!addOnly){
     document.getElementById('exportFinanceBtn').onclick = () => exportCSV('financeMovements');
@@ -10947,7 +10987,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, difusion rapida';
+const PANEL_VERSION = '6 dic, capturas cuadre 2';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){

@@ -153,6 +153,14 @@ module.exports = async function handler(req, res) {
       res.status(200).json(data);
       return;
     }
+    if (modo === 'cuadre_captura') { // Cuadre → Subir capturas: el bot las lee y registra (respuestas por Telegram)
+      const botRes = await fetch(`${base}/cuadre/captura`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': botKey }, body: JSON.stringify({ imagen: String(body.imagen || ''), texto: String(body.texto || '') }) });
+      const data = await botRes.json().catch(() => ({}));
+      if (!botRes.ok) { res.status(502).json({ error: data.error || 'El bot no recibió la captura.' }); return; }
+      res.status(200).json(data);
+      return;
+    }
+
     if (modo === 'clientes_difusion') {
       const botRes = await fetch(`${base}/clientes/difusion`, {
         method: 'POST',

@@ -175,7 +175,7 @@ vipMod.montar(app, stakes, { requireApiKey });
 require('./comprobantes').montar(stakes, app); // capturas de pago de stake y regalito (huella anti-repetidas)
 require('./regalito').montar(app, stakes, { requireApiKey });
 require('./canales').montar(app, stakes, { requireApiKey });
-require('./cuadre').montar(stakes); require('./cuadre-capturas').montar(stakes); // + captura de transacción al bot -> cuadre solo // cuadre financiero automático al aprobar pagos // canales privados de Telegram (stake y regalito)
+require('./cuadre').montar(stakes); require('./cuadre-capturas').montar(stakes, app, { requireApiKey }); // + captura de transacción al bot -> cuadre solo // cuadre financiero automático al aprobar pagos // canales privados de Telegram (stake y regalito)
 require('./alertas').montar(stakes, () => ({ conectado: connected, desde: desconectadoDesde, ultimoCierre }), require('./comprobantes')); // avisos por Telegram cuando algo falla
 require('./numero').montar(stakes); // seguro del número del CTA en cada envío a grupos
 require('./espera').montar(stakes); // /espera y botón "Sacar de espera y dar link"

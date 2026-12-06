@@ -120,12 +120,23 @@ async function registrar(id, p) {
 }
 
 const lote = { reg: 0, rep: 0, ayuda: 0 };
+// La foto subida desde el panel se pone primero en tu chat del bot, para que cada respuesta quede pegada a su captura.
+async function fotoAlChat(buf) {
+  const fd = new FormData();
+  fd.append('chat_id', H.TG_ADMIN()); fd.append('caption', '📥 Captura subida desde el panel'); fd.append('disable_notification', 'true');
+  fd.append('photo', new Blob([buf], { type: 'image/jpeg' }), 'captura.jpg');
+  const r = await fetch(`https://api.telegram.org/bot${H.TG_TOKEN()}/sendPhoto`, { method: 'POST', body: fd });
+  const j = await r.json().catch(() => ({}));
+  return j.ok ? j.result : null;
+}
+
 async function procesarFoto(m) {
+  if (m.panelBuf) { const f = await fotoAlChat(m.panelBuf).catch(() => null); m.message_id = f ? f.message_id : undefined; m.chat = { id: H.TG_ADMIN() }; }
   const chat = m.chat.id;
-  const decir = (text, extra) => H.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text, reply_to_message_id: m.message_id, ...(extra || {}) }).catch((e) => console.error('Cuadre captura:', e.message));
+  const decir = (text, extra) => H.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text, ...(m.message_id ? { reply_to_message_id: m.message_id } : {}), ...(extra || {}) }).catch((e) => console.error('Cuadre captura:', e.message));
   let buf, sha;
   try {
-    buf = await bajarFoto(m);
+    buf = m.panelBuf || await bajarFoto(m);
     sha = require('crypto').createHash('sha256').update(buf).digest('hex').slice(0, 24);
   } catch (e) { lote.ayuda++; return decir('⚠️ No pude abrir esa imagen: ' + H.esc(e.message)); }
   const cuadre = await H.leerHoja(HOJA).catch(() => []);
@@ -174,15 +185,28 @@ function cerrarLote() {
     lote.reg = lote.rep = lote.ayuda = 0;
   }, 4000);
 }
-function montar(stakes) {
+function encolar(m) {
+  enCola++; clearTimeout(timerLote);
+  cola = cola.then(() => procesarFoto(m)).catch((e) => { lote.ayuda++; console.error('Cuadre captura:', e.message); }).then(() => { enCola--; if (!enCola) cerrarLote(); }); // de una en una, sin frenar al bot
+}
+
+function montar(stakes, app, { requireApiKey } = {}) {
   H = stakes;
+  // Capturas subidas desde el panel (Cuadre → Subir capturas): entran a la misma cola; las respuestas llegan a tu Telegram.
+  if (app) app.post('/cuadre/captura', requireApiKey, (req, res) => {
+    const b = req.body || {};
+    const m = /^data:image\/[a-z]+;base64,(.+)$/i.exec(String(b.imagen || '')) || [null, String(b.imagen || '')];
+    const buf = Buffer.from(m[1] || '', 'base64');
+    if (buf.length < 2000) return res.status(400).json({ error: 'Esa imagen no se pudo leer.' });
+    encolar({ panelBuf: buf, caption: String(b.texto || '').slice(0, 200) });
+    res.json({ ok: true, enCola });
+  });
   H.hooks.push(async (u) => {
     const m = u.message;
     if (!m || !m.chat || String(m.chat.id) !== H.TG_ADMIN()) return;
     const esImagen = (m.photo && m.photo.length) || (m.document && /^image\//.test(String(m.document.mime_type || '')));
     if (!esImagen || /^\//.test(String(m.caption || ''))) return;
-    enCola++; clearTimeout(timerLote);
-    cola = cola.then(() => procesarFoto(m)).catch((e) => { lote.ayuda++; console.error('Cuadre captura:', e.message); }).then(() => { enCola--; if (!enCola) cerrarLote(); }); // de una en una, sin frenar al bot
+    encolar(m);
   });
   H.manejadores.cc = async (cq, [id, accion]) => {
     const p = pendientes.get(id);
