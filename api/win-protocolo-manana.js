@@ -152,18 +152,22 @@ const IMAGEN_FIJA = {
   'protocolo se agente': 'https://panel-paywin.vercel.app/protocolo-se-agente.jpg'
 };
 // Textos FIJOS (cortos, con el link de Más Parley). El número se cambia solo por el que esté "en uso" en Win -> Números.
+// Comunidad de stakes (grupo de WhatsApp nuevo, 6 dic 2026): va en las 3 piezas junto al registro de Más Parley.
+const STAKES_LINK = 'https://chat.whatsapp.com/CZtEJjh9WWA3OFbEZgfUf4';
 const TEXTO_FIJO = {
   'protocolo buenos días': `☀️ *¡Buenos días, comunidad PAYWIN!*
 Arrancamos el día con todo 💪
 
 📲 Recargas y retiros: *0963966434*
+🎯 Únete a la comunidad de *STAKES* 👉 ${STAKES_LINK}
 🔴 Regístrate en *Más Parley* 👉 ${MASPARLEY_LINK}`,
   'protocolo recargas y retiros': `💰 *RECARGAS Y RETIROS*
 Recargas desde *$1* · Retiros desde *$5*
 Más 1x2 · Ecuabet · Ecuazino ⚡ Rápido y seguro
 
 📲 Escríbenos: *0963966434*
-🔴 ¿Sin cuenta? Regístrate en *Más Parley* 👉 ${MASPARLEY_LINK}`,
+🎯 Comunidad de *STAKES* 👉 ${STAKES_LINK}
+🔴 Regístrate en *Más Parley* 👉 ${MASPARLEY_LINK}`,
   'protocolo se agente': `🏆 *DEJA DE SER SOLO UN JUGADOR*
 Sé agente de *Más Parley* con PAYWIN:
 ✅ Sube de nivel
@@ -171,7 +175,8 @@ Sé agente de *Más Parley* con PAYWIN:
 ✅ Genera ingresos con cada recarga y retiro
 
 📲 Escríbeme y crea tu agencia: *0963966434*
-🔴 ${MASPARLEY_LINK}`
+🎯 Comunidad de *STAKES* 👉 ${STAKES_LINK}
+🔴 Regístrate en *Más Parley* 👉 ${MASPARLEY_LINK}`
 };
 
 async function enviarPaso(step, templates, botUrl, botKey) {
