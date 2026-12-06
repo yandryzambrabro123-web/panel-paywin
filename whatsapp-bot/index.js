@@ -34,7 +34,9 @@ const {
   default: makeWASocket,
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion
+  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
+  Browsers
 } = require('@whiskeysockets/baileys');
 const qrcode = require('qrcode');
 const pino = require('pino');
@@ -100,11 +102,14 @@ async function borrarSesionYReiniciar(forzar) {
 async function iniciarConexion() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   let version;
+  // 6 dic 2026: WhatsApp empezó a rechazar (405 Connection Failure) la versión que da fetchLatestBaileysVersion y el
+  // navegador inventado ('Win PayWin'). Se usa la versión REAL de WhatsApp Web del día y un navegador estándar.
   try {
-    ({ version } = await fetchLatestBaileysVersion());
+    ({ version } = await fetchLatestWaWebVersion());
     console.log('Versión de WhatsApp Web a usar:', version.join('.'));
   } catch (e) {
-    console.log('No se pudo obtener la última versión de WhatsApp Web, sigo con la que trae la librería. Error:', e.message);
+    try { ({ version } = await fetchLatestBaileysVersion()); } catch (e2) { /* la de la librería */ }
+    console.log('No se pudo obtener la versión de WhatsApp Web, uso otra. Error:', e.message);
   }
 
   sock = makeWASocket({
@@ -112,7 +117,7 @@ async function iniciarConexion() {
     auth: state,
     logger: pino({ level: 'silent' }),
     printQRInTerminal: false,
-    browser: ['Win PayWin', 'Chrome', '110.0.0']
+    browser: Browsers.ubuntu('Chrome')
   });
 
   sock.ev.on('creds.update', saveCreds);
