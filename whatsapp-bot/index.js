@@ -250,6 +250,9 @@ app.get('/grupos', requireApiKey, async (req, res) => {
   try {
     const grupos = await sock.groupFetchAllParticipating();
     const lista = Object.values(grupos).map((g) => ({ id: g.id, nombre: g.subject }));
+    if (req.query && req.query.json === '1') { // para el panel: con datos de comunidad (avisos = el grupo donde se publica)
+      return res.json({ grupos: Object.values(grupos).map((g) => ({ id: g.id, nombre: g.subject, comunidad: !!g.isCommunity, avisos: !!g.isCommunityAnnounce, soloAdmins: !!g.announce, padre: g.linkedParent || '' })) });
+    }
     res.send(`
       <html>
         <body style="font-family:sans-serif; padding:24px; max-width:600px; margin:0 auto;">

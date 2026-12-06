@@ -173,6 +173,21 @@ module.exports = async function handler(req, res) {
       return;
     }
 
+    // Lista de grupos donde está el número de Win (para enlazar la comunidad de anuncios de STAKES).
+    if (modo === 'grupos') {
+      const botRes = await fetch(`${base}/grupos?json=1`, { headers: { 'x-api-key': botKey } });
+      const t = await botRes.text();
+      if (!botRes.ok) { res.status(502).json({ error: t.slice(0, 200) || 'El bot no respondió.' }); return; }
+      let grupos = [];
+      try { grupos = JSON.parse(t).grupos || []; }
+      catch (e) { // bot sin actualizar: devuelve la página HTML; se sacan nombre e id de ahí
+        const re = /<strong>([\s\S]*?)<\/strong><br>\s*<code[^>]*>([^<]+)<\/code>/g; let m;
+        while ((m = re.exec(t))) grupos.push({ id: m[2].trim(), nombre: m[1].trim() });
+      }
+      res.status(200).json({ grupos });
+      return;
+    }
+
     if (modo === 'regalito_url') {
       res.status(200).json({ url: `${base}/regalito` });
       return;

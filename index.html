@@ -5713,6 +5713,8 @@ const WIN_GROUPS = [
   { nombre: 'Gratis 1', link: 'https://chat.whatsapp.com/LUr5xcMMas5LrupdiGO24p', jid: '120363407344055933@g.us' },
   { nombre: 'Gratis 2', link: 'https://chat.whatsapp.com/GvqDG0ejTRv2eWJ18aJ3De', jid: '120363429858156393@g.us' },
   { nombre: 'Gratis 3', link: 'https://chat.whatsapp.com/HIb82bDAZHI4wAGXTadBve', jid: '120363429029021293@g.us' },
+  // 06-dic-2026: comunidad de anuncios de STAKES (stake de pago + regalito). El id se enlaza solo la 1ª vez (winAsegurarJidStakes).
+  { nombre: 'Anuncios STAKES', link: 'https://chat.whatsapp.com/CZtEJjh9WWA3OFbEZgfUf4', get jid(){ try{ return localStorage.getItem('winJidStakes') || ''; }catch(e){ return ''; } } },
   // 05-dic-2026: ya no hay VIP; se quitaron los grupos "VIP" (120363411532196622@g.us) y "VIP Más Parley" (120363411657541281@g.us)
 ];
 const WIN_DESTINOS = WIN_GROUPS.map(g => g.nombre);
@@ -6442,7 +6444,7 @@ function openStakePagoUploadModal(){
     </div>
     <input id="winFileInput" type="file" accept="image/*" style="display:none;">
     ${winPickRealHTML()}
-    <div style="font-size:12.5px; border:1px solid var(--border); border-radius:10px; padding:8px 10px; margin-bottom:12px;">📍 La publicidad va siempre a Gratis 1, 2 y 3 (ya no se pregunta).</div>
+    <div style="font-size:12.5px; border:1px solid var(--border); border-radius:10px; padding:8px 10px; margin-bottom:12px;">📍 El anuncio va a la comunidad de anuncios de STAKES (ya no a los gratis).</div>
     <div class="modal-actions">
       <button class="btn secondary" onclick="closeModal()">Cancelar</button>
       <button class="btn" id="submitStakePagoBtn">Procesar</button>
@@ -6588,7 +6590,7 @@ function openRegalitoDiaModal(){
     </div>
     <input id="winFileInput" type="file" accept="image/*" style="display:none;">
     ${winPickRealHTML()}
-    <div style="font-size:12.5px; border:1px solid var(--border); border-radius:10px; padding:8px 10px; margin-bottom:12px;">📍 La publicidad va siempre a Gratis 1, 2 y 3 (ya no se pregunta).</div>
+    <div style="font-size:12.5px; border:1px solid var(--border); border-radius:10px; padding:8px 10px; margin-bottom:12px;">📍 Va a Gratis 1, 2 y 3 y a la comunidad de anuncios de STAKES.</div>
     <div class="modal-actions">
       <button class="btn secondary" id="regCopyLinkBtn" type="button">Copiar link fijo para clientes</button>
       <button class="btn secondary" onclick="closeModal()">Cancelar</button>
@@ -6607,8 +6609,33 @@ function openRegalitoDiaModal(){
   };
 }
 
+// Enlaza (una sola vez) el grupo de Avisos de la comunidad de STAKES: lo busca entre los grupos del número de Win.
+async function winAsegurarJidStakes(){
+  if(winGroupJid('Anuncios STAKES')) return true;
+  let grupos = [];
+  try{
+    const r = await fetch('/api/win-enviar', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ modo:'grupos' }) });
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error || 'sin respuesta');
+    grupos = (d.grupos || []).filter(g=>!g.comunidad && !/^(120363407344055933|120363429858156393|120363429029021293)@/.test(g.id));
+  }catch(e){ alert('No pude ver los grupos del número de Win (' + e.message + '). Esta vez se manda manual a la comunidad de STAKES.'); return false; }
+  const cand = grupos.filter(g=>/stake/i.test(g.nombre||''));
+  const auto = cand.filter(g=>g.avisos).length === 1 ? cand.find(g=>g.avisos) : (cand.length === 1 ? cand[0] : null);
+  if(auto){ localStorage.setItem('winJidStakes', auto.id); return true; }
+  if(!grupos.length){ alert('El número de Win todavía no está en la comunidad de STAKES. Agrégalo como administrador y vuelve a intentar. Esta vez se manda manual.'); return false; }
+  return await new Promise((ok)=>{
+    openModal(`<h3>¿Cuál es la comunidad de STAKES?</h3>
+      <div style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">Elige el grupo de avisos de la comunidad nueva (se guarda y no se vuelve a preguntar).</div>
+      ${grupos.map((g,i)=>`<label style="display:flex; gap:8px; padding:6px 0; font-size:13px; cursor:pointer;"><input type="radio" name="f-jidStakes" value="${i}"> ${esc(g.nombre||'(sin nombre)')}${g.avisos ? ' <span style="color:var(--muted); font-size:11px;">(avisos)</span>' : ''}</label>`).join('')}
+      <div class="modal-actions"><button class="btn secondary" id="jidStakesNo">Mandar manual esta vez</button><button class="btn" id="jidStakesSi">Guardar</button></div>`);
+    document.getElementById('jidStakesNo').onclick = ()=>ok(false);
+    document.getElementById('jidStakesSi').onclick = ()=>{ const v = (document.querySelector('input[name="f-jidStakes"]:checked')||{}).value; if(v === undefined){ alert('Elige uno.'); return; } localStorage.setItem('winJidStakes', grupos[+v].id); ok(true); };
+  });
+}
+
 async function submitRegalitoDia(){
-  const grupos = ['Gratis 1','Gratis 2','Gratis 3'];
+  const grupos = ['Gratis 1','Gratis 2','Gratis 3','Anuncios STAKES']; // 6-dic-2026: también a la comunidad de STAKES
+  if(winPendingFile) await winAsegurarJidStakes();
   let link = '';
   const pickRealFile = ((document.getElementById('f-pickReal')||{}).files || [])[0] || null;
   if(!winPendingFile){ alert('Sube la foto primero.'); return; }
@@ -6700,7 +6727,8 @@ async function winAbrirStakeHoy(btn){
 }
 
 async function submitStakePago(){
-  const grupos = ['Gratis 1','Gratis 2','Gratis 3'];
+  const grupos = ['Anuncios STAKES']; // 6-dic-2026: el anuncio del stake de pago ya no va a los gratis, va a la comunidad de STAKES
+  if(winPendingFile) await winAsegurarJidStakes();
   if(!grupos.length){ alert('Marca a qué grupo va.'); return; }
   if(!winPendingFile){ alert('Sube la captura primero.'); return; }
   const file = winPendingFile;
