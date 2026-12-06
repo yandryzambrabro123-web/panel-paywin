@@ -50,8 +50,8 @@ Operaciones:
 - "no" si no es una transacción.
 Bancos posibles (id): pichincha, guayaquil, pacifico, produbanco. Es el banco DEL DUEÑO donde entra o sale el dinero (en una recarga, el banco destino de la transferencia del cliente; en un retiro, el banco desde el que el dueño paga). Si no se ve, null.
 Casa (id): masparley, ecuabet, onexbet. Si no se ve, "masparley".
-Hoy es ${hoy}. Responde SOLO un JSON: {"op":"rc|rt|mr|mt|pg|no","monto":numero|null,"banco":"id"|null,"casa":"id","referencia":"texto"|null,"fecha":"AAAA-MM-DD"|null,"cliente":"nombre"|null,"seguro":true|false,"varias":true|false,"duda":"texto"|null}
-- monto: el valor de la operación tal cual se ve (no inventes). referencia: número de comprobante/transacción tal cual. seguro: false si NO entiendes bien qué pasó o dudas de la operación; en "duda" explica en una frase corta y simple qué no entiendes. varias: true si en la captura hay MÁS DE UNA transacción distinta (en ese caso pon la más reciente y explica en "duda").${texto ? `\nEl dueño escribió junto a la captura: "${String(texto).slice(0, 200)}" — si dice la operación, el monto o el banco, eso MANDA sobre lo que veas.` : ''}`;
+Hoy es ${hoy}. Responde SOLO un JSON: {"op":"rc|rt|mr|mt|pg|no","monto":numero|null,"banco":"id"|null,"casa":"id","referencia":"texto"|null,"fecha":"AAAA-MM-DD"|null,"cliente":"nombre"|null,"telefono":"numero"|null,"seguro":true|false,"varias":true|false,"duda":"texto"|null}
+- monto: el valor de la operación tal cual se ve (no inventes). referencia: número de comprobante/transacción tal cual. cliente: nombre del cliente (el del chat o el titular que paga/recibe), no el del dueño. telefono: el número de celular del CLIENTE si se ve (ej. arriba en el chat de WhatsApp o Telegram), tal cual; null si no se ve. No pongas el número del dueño. seguro: false si NO entiendes bien qué pasó o dudas de la operación; en "duda" explica en una frase corta y simple qué no entiendes. varias: true si en la captura hay MÁS DE UNA transacción distinta (en ese caso pon la más reciente y explica en "duda").${texto ? `\nEl dueño escribió junto a la captura: "${String(texto).slice(0, 200)}" — si dice la operación, el monto o el banco, eso MANDA sobre lo que veas.` : ''}`;
   let err = 'no respondió';
   for (const modelo of MODELOS()) {
     try {
@@ -76,6 +76,7 @@ Hoy es ${hoy}. Responde SOLO un JSON: {"op":"rc|rt|mr|mt|pg|no","monto":numero|n
         referencia: o.referencia ? String(o.referencia).replace(/\s+/g, '').slice(0, 40) : '',
         fecha: /^\d{4}-\d{2}-\d{2}$/.test(String(o.fecha || '')) ? o.fecha : '',
         cliente: o.cliente ? String(o.cliente).slice(0, 60) : '',
+        telefono: o.telefono ? String(o.telefono).slice(0, 30) : '',
         seguro: o.seguro !== false && o.varias !== true,
         varias: o.varias === true,
         duda: o.duda ? String(o.duda).slice(0, 200) : ''
@@ -120,6 +121,23 @@ async function registrar(id, p) {
 }
 
 const lote = { reg: 0, rep: 0, ayuda: 0 };
+
+// Cliente nuevo desde la captura: si se ve su número de celular y NO está en Clientes, se agrega solo (con su nombre).
+const DUENO = () => String(process.env.TELEFONO_DUENO || '963966434').replace(/\D/g, '').slice(-9);
+async function registrarCliente(ia) {
+  let d = String(ia.telefono || '').replace(/\D/g, '');
+  if (d.startsWith('593')) d = d.slice(3);
+  if (d.startsWith('0')) d = d.slice(1);
+  if (!/^9\d{8}$/.test(d) || d === DUENO()) return '';
+  let agregado = '';
+  await H.cambiarHoja('Clientes', (filas) => {
+    if (filas.some((f) => String(f.telefono || '').replace(/\D/g, '').slice(-9) === d)) return filas;
+    const ahora = new Date().toISOString();
+    agregado = ia.cliente || ('0' + d);
+    return [...filas, { id: H.nuevoId(), nombre: ia.cliente || '', telefono: '0' + d, cedula: '', ciudad: '', telegramId: '', telegramUser: '', tgUserId: '', tgEstado: '', respondio: '', montoMax: 0, ultimaRecarga: '', notas: 'Registrado solo desde una captura del cuadre', origen: 'captura', createdAt: ahora, updatedAt: ahora }];
+  });
+  return agregado;
+}
 // La foto subida desde el panel se pone primero en tu chat del bot, para que cada respuesta quede pegada a su captura.
 async function fotoAlChat(buf) {
   const fd = new FormData();
@@ -133,7 +151,8 @@ async function fotoAlChat(buf) {
 async function procesarFoto(m) {
   if (m.panelBuf) { const f = await fotoAlChat(m.panelBuf).catch(() => null); m.message_id = f ? f.message_id : undefined; m.chat = { id: H.TG_ADMIN() }; }
   const chat = m.chat.id;
-  const decir = (text, extra) => H.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text, ...(m.message_id ? { reply_to_message_id: m.message_id } : {}), ...(extra || {}) }).catch((e) => console.error('Cuadre captura:', e.message));
+  let notaCli = '';
+  const decir = (text, extra) => H.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: text + notaCli, ...(m.message_id ? { reply_to_message_id: m.message_id } : {}), ...(extra || {}) }).catch((e) => console.error('Cuadre captura:', e.message));
   let buf, sha;
   try {
     buf = m.panelBuf || await bajarFoto(m);
@@ -142,6 +161,10 @@ async function procesarFoto(m) {
   const cuadre = await H.leerHoja(HOJA).catch(() => []);
   if (cuadre.some((f) => String(f.createdBy) === 'cap:' + sha)) return lote.rep++, decir('✅ Esta captura ya estaba registrada en el cuadre. No la sumé otra vez.');
   const ia = await leerConIA(buf, m.caption || '');
+  if (!ia.error && ia.op !== 'mr' && ia.op !== 'mt' && ia.op !== 'no') {
+    const nuevo = await registrarCliente(ia).catch((e) => { console.error('Cliente desde captura:', e.message); return ''; });
+    if (nuevo) notaCli = `\n👤 Cliente nuevo registrado en Clientes: <b>${H.esc(nuevo)}</b>`;
+  }
   if (ia.error) return lote.ayuda++, decir(`⚠️ La IA no pudo leer la captura (${H.esc(ia.error)}). Regístrala en el panel → Cuadre.`);
   if (ia.op === 'no') return lote.ayuda++, decir('🤔 Eso no parece una transacción. Si lo es, mándala otra vez con un texto, ej: <i>recarga 20 pichincha</i>.');
   if (!ia.monto) return lote.ayuda++, decir('🤔 No pude leer el monto. Mándala otra vez con el monto escrito, ej: <i>recarga 20 pichincha</i>.');
