@@ -847,6 +847,20 @@ Responde SOLO con JSON dentro de <json></json>, sin comentarios: {"cajas":[{"x":
     } catch (e) { console.error('Censurar apuesta:', e); res.status(500).json({ error: 'No pude analizar la captura.' }); }
     return;
   }
+  // Apuesta gratis: la captura trae el código (ej. "Tu código es B40WO"). Aquí solo se lee ese código, nada más.
+  if (body.modo === 'leer_codigo') {
+    try {
+      const img = body.imagen && body.imagen.base64 ? body.imagen : null;
+      if (!img) { res.status(400).json({ error: 'Falta la imagen.' }); return; }
+      const system = 'Recibes una captura con el código de una apuesta (por ejemplo "Tu código es B40WO" con un código de barras). Responde SOLO con el código exactamente como aparece (letras y números, respetando mayúsculas), sin ninguna otra palabra. Fíjate bien en 0 (cero) vs O (letra) y 1 vs I. Si no hay ningún código visible, responde NINGUNO.';
+      const ia = await llamarPay(apiKey, { model: 'claude-sonnet-5', max_tokens: 50, system, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: img.mediaType || 'image/jpeg', data: img.base64 } }, { type: 'text', text: '¿Cuál es el código?' }] }] }, 25000);
+      if (!ia.ok) { res.status(502).json({ error: `No pude leer la captura (IA ${ia.status}).`, codigo: '' }); return; }
+      let codigo = String(ia.texto || '').trim().split(/\s+/).pop().replace(/[^A-Za-z0-9-]/g, '');
+      if (/^NINGUNO$/i.test(codigo)) codigo = '';
+      res.status(200).json({ codigo: codigo.slice(0, 30) });
+    } catch (e) { console.error('Leer código:', e); res.status(500).json({ error: 'No pude leer el código.', codigo: '' }); }
+    return;
+  }
   if (body.modo === 'pay_aprender') {
     try { await modoPayAprender(apiKey, body, res); }
     catch (e) { console.error('Pay aprender:', e); res.status(500).json({ error: 'No pude leer la captura.' }); }
