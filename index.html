@@ -10245,7 +10245,7 @@ async function openTgCuenta(){
     document.getElementById('tgcSalir').onclick = async ()=>{ if(!confirm('¿Desconectar la cuenta de Telegram del panel?')) return; try{ await tgCuentaLlamar('tgcuenta_salir'); closeModal(); alert('Cuenta desconectada.'); }catch(e){ alert(e.message); } };
     return;
   }
-  body().innerHTML = `
+  body().innerHTML = `${est.motivo ? `<div style="color:#ff7a7a; font-size:13px; margin-bottom:10px;">⚠️ ${cliEsc(est.motivo)}</div>` : ''}
     <p style="color:var(--muted); margin-top:0;">Con una cuenta normal de Telegram el panel le escribe a <b>todos</b> los clientes por su número, aunque no hayan abierto el bot. Usa un número solo para PAYWIN (no tu Telegram personal): si muchos lo reportan como spam, Telegram puede limitar esa cuenta.</p>
     <ol style="color:var(--muted); font-size:12.5px; padding-left:18px; margin:0 0 12px;">
       <li>Entra a <a href="https://my.telegram.org" target="_blank" style="color:var(--accent);">my.telegram.org</a> con el número de esa cuenta.</li>
@@ -10319,7 +10319,7 @@ function openClientesDifusion(){
   };
   document.getElementById('cliDifTodos').onchange = (e)=>{ document.querySelectorAll('.cliDifNivel').forEach(x=>x.checked = e.target.checked); info(); };
   document.querySelectorAll('.cliDifNivel').forEach(x=>x.onchange = info); info();
-  tgCuentaLlamar('tgcuenta_estado').then(j=>{ cuentaOk = !!j.conectada; const el = document.getElementById('cliDifCuenta'); if(el) el.innerHTML = j.conectada ? `👤 Cuenta PAYWIN conectada: <b>${cliEsc(j.cuenta && j.cuenta.nombre || '')}</b> ${cliEsc(j.cuenta && j.cuenta.telefono || '')}${j.frenada ? ' · <span style="color:#ff7a7a;">' + cliEsc(j.frenada) + '</span>' : ''}` : '<span style="color:#ff7a7a;">👤 Cuenta de Telegram PAYWIN sin conectar.</span>'; info(); })
+  tgCuentaLlamar('tgcuenta_estado').then(j=>{ cuentaOk = !!j.conectada; const el = document.getElementById('cliDifCuenta'); if(el) el.innerHTML = j.conectada ? `👤 Cuenta PAYWIN conectada: <b>${cliEsc(j.cuenta && j.cuenta.nombre || '')}</b> ${cliEsc(j.cuenta && j.cuenta.telefono || '')}${j.frenada ? ' · <span style="color:#ff7a7a;">' + cliEsc(j.frenada) + '</span>' : ''}` : '<span style="color:#ff7a7a;">👤 Cuenta de Telegram PAYWIN sin conectar.' + (j.motivo ? ' ' + cliEsc(j.motivo) : '') + '</span>'; info(); })
     .catch(()=>{ const el = document.getElementById('cliDifCuenta'); if(el) el.textContent = 'No pude revisar la cuenta de Telegram (el bot no respondió).'; });
   document.getElementById('cliDifImg').onchange = async (e)=>{
     const f = e.target.files && e.target.files[0]; imagen = null; document.getElementById('cliDifPrev').innerHTML = '';
@@ -10987,7 +10987,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, capturas cuadre 2';
+const PANEL_VERSION = '6 dic, cuenta tg reconecta';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){

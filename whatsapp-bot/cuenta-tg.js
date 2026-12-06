@@ -29,6 +29,8 @@ let yo = null;            // { id, nombre, usuario, telefono }
 let cred = null;          // { apiId, apiHash, session }
 let pendiente = null;     // login en curso: { client, apiId, apiHash, telefono, phoneCodeHash }
 let frenada = '';         // si Telegram frenó la cuenta (PEER_FLOOD), el motivo
+let motivo = '';          // por qué no está conectada (se muestra en el panel)
+let arrancando = false, intentos = 0, avisoCaida = false;
 
 // ---- cifrado de la sesión (la hoja se puede leer desde afuera: nunca se guarda en claro) ----
 const clave = () => crypto.createHash('sha256').update('tgcuenta|' + String(process.env.API_KEY || '')).digest();
@@ -104,19 +106,42 @@ function escucharRespuestas(c) {
   }, new NewMessage({ incoming: true }));
 }
 
+// Al reiniciar el servidor (cada actualización) se vuelve a conectar sola con la sesión guardada. Si falla por algo
+// pasajero (no se pudo leer la hoja, sin internet), reintenta cada 30 s. Si Telegram cerró la sesión, te avisa una vez.
 async function arrancar() {
+  if (client || arrancando) return;
+  arrancando = true;
+  let reintentar = false;
   try {
     const filas = await H.leerHoja(HOJA);
     const f = filas.find((x) => x.id === 'cuenta');
-    if (!f || !f.datos) return;
+    if (!f || !f.datos) { motivo = ''; return; }
     cred = descifrar(f.datos);
     const c = nuevoCliente(cred.apiId, cred.apiHash, cred.session);
     await c.connect();
-    if (!(await c.checkAuthorization())) { console.error('Cuenta TG: la sesión ya no sirve (se cerró desde el celular).'); cred = null; return; }
-    client = c; yo = await quienSoy(c);
+    if (!(await c.checkAuthorization())) {
+      await c.disconnect().catch(() => {});
+      cred = null;
+      motivo = 'Telegram cerró la sesión de la cuenta (se cerró desde el celular o en "Dispositivos"). Vuelve a conectarla.';
+      console.error('Cuenta TG:', motivo);
+      if (!avisoCaida) { avisoCaida = true; H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: '⚠️ La cuenta de Telegram PAYWIN se desconectó: Telegram cerró su sesión. Para las difusiones, conéctala otra vez: panel → Clientes → 👤 Cuenta de Telegram.' }).catch(() => {}); }
+      return;
+    }
+    client = c; yo = await quienSoy(c); motivo = ''; intentos = 0; avisoCaida = false;
     escucharRespuestas(c);
     console.log('Cuenta de Telegram PAYWIN conectada:', yo.nombre, yo.telefono);
-  } catch (e) { console.error('Cuenta TG no arrancó:', e.message); }
+  } catch (e) {
+    const m = String(e.errorMessage || e.message || e);
+    console.error('Cuenta TG no arrancó:', m);
+    if (/AUTH_KEY_(DUPLICATED|UNREGISTERED)|SESSION_REVOKED|USER_DEACTIVATED/i.test(m)) {
+      cred = null;
+      motivo = 'Telegram cerró la sesión de la cuenta. Vuelve a conectarla.';
+      if (!avisoCaida) { avisoCaida = true; H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: '⚠️ La cuenta de Telegram PAYWIN se desconectó (Telegram cerró la sesión). Conéctala otra vez: panel → Clientes → 👤 Cuenta de Telegram.' }).catch(() => {}); }
+    } else { motivo = 'Reconectando la cuenta... (' + m.slice(0, 80) + ')'; reintentar = true; }
+  } finally {
+    arrancando = false;
+    if (reintentar && ++intentos <= 20) setTimeout(arrancar, 30000);
+  }
 }
 
 // ---- envío por la cuenta ----
@@ -192,14 +217,16 @@ function empezarDifusion() { mediaReusable = null; }
 const pausaCuenta = () => dormir(2500 + Math.floor(Math.random() * 2500)); // 2,5 a 5 s (ya no se busca uno por uno)
 
 function estado() {
-  return { conectada: !!client, cuenta: yo, esperandoCodigo: !!pendiente, frenada };
+  return { conectada: !!client, cuenta: yo, esperandoCodigo: !!pendiente, frenada, motivo: client ? '' : motivo };
 }
 
 function montar(app, helpers, { requireApiKey }) {
   H = helpers;
-  setTimeout(arrancar, 4000);
+  setTimeout(arrancar, 15000); // espera a que se apague el servidor anterior (dos conexiones con la misma sesión la pueden cerrar)
+  // al apagarse (cada actualización), suelta la conexión limpia para que el servidor nuevo entre sin problema
+  process.once('SIGTERM', () => { const fin = () => process.exit(0); if (client) client.disconnect().catch(() => {}).finally(() => setTimeout(fin, 500)); else fin(); setTimeout(fin, 3000); });
 
-  app.post('/tgcuenta/estado', requireApiKey, (req, res) => res.json({ ok: true, ...estado() }));
+  app.post('/tgcuenta/estado', requireApiKey, (req, res) => { if (!client && !pendiente) arrancar(); res.json({ ok: true, ...estado() }); });
 
   // Paso 1: api_id + api_hash + número -> Telegram manda el código a esa cuenta
   app.post('/tgcuenta/codigo', requireApiKey, async (req, res) => {
@@ -233,7 +260,7 @@ function montar(app, helpers, { requireApiKey }) {
       if (client && client !== c) await client.disconnect().catch(() => {});
       cred = { apiId, apiHash, session: c.session.save() };
       await guardarSesion(cred);
-      client = c; pendiente = null; frenada = ''; yo = await quienSoy(c);
+      client = c; pendiente = null; frenada = ''; motivo = ''; avisoCaida = false; yo = await quienSoy(c);
       escucharRespuestas(c);
       res.json({ ok: true, ...estado() });
     } catch (e) {
