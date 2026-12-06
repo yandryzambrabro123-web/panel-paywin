@@ -254,8 +254,7 @@ body.win-locked:has(.wv3) #main{
 }
 .wv3::before{ background-image:linear-gradient(rgba(167,139,250,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(167,139,250,.08) 1px, transparent 1px) !important; }
 .wv3::after{ background:linear-gradient(90deg, transparent, rgba(196,161,255,.7), rgba(255,233,168,.6), transparent) !important; }
-.wv3 > :not(.win-intro):not(.wv3-particulas){ position:relative; z-index:1; }
-.wv3 > .wv3-particulas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:0; pointer-events:none; }
+.wv3 > :not(.win-intro){ position:relative; z-index:1; }
 
 /* título */
 .wv3-kicker{ color:var(--wp-hi); text-shadow:0 0 14px rgba(139,92,246,.8); }
@@ -267,21 +266,18 @@ body.win-locked:has(.wv3) #main{
 /* tarjetas: vidrio morado + borde con luz que gira */
 .wv3-core, .wv3-group{
   background:linear-gradient(180deg, rgba(36,20,64,.62), rgba(12,8,20,.82)) !important;
-  border:1px solid transparent !important; isolation:isolate;
+  border:1px solid transparent !important; isolation:isolate; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
   box-shadow:0 30px 60px -30px rgba(0,0,0,.95), 0 0 40px -18px rgba(139,92,246,.55), inset 0 1px 0 rgba(255,255,255,.06) !important;
 }
-@property --wv3a{ syntax:'<angle>'; inherits:false; initial-value:0deg; }
 .wv3-core::after, .wv3-group::after{
   content:''; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none; z-index:-1;
-  background:conic-gradient(from var(--wv3a), rgba(139,92,246,.15), var(--wp) 12%, var(--wg) 20%, rgba(139,92,246,.15) 32%, rgba(139,92,246,.15) 62%, var(--wg) 72%, var(--wp) 80%, rgba(139,92,246,.15));
+  background:linear-gradient(135deg, rgba(196,161,255,.7), rgba(139,92,246,.18) 35%, rgba(242,201,76,.15) 65%, rgba(242,201,76,.65));
   -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude;
-  animation:wv3Giro 7s linear infinite;
 }
 .wv3-group{ position:relative; }
-@keyframes wv3Giro{ to{ --wv3a:360deg; } }
 .wv3-core::before{ background:radial-gradient(closest-side, rgba(139,92,246,.35), transparent) !important; animation:wv3Pulso 4s ease-in-out infinite; }
 @keyframes wv3Pulso{ 0%,100%{ opacity:.6; transform:scale(1); } 50%{ opacity:1; transform:scale(1.08); } }
-.wv3 .win-aura-wrap::before{ content:''; position:absolute; inset:18%; border-radius:50%; background:radial-gradient(circle, rgba(139,92,246,.45), transparent 70%); filter:blur(18px); animation:wv3Pulso 3s ease-in-out infinite; }
+.wv3 .win-aura-wrap::before{ content:''; position:absolute; inset:10%; border-radius:50%; background:radial-gradient(circle, rgba(139,92,246,.42), rgba(139,92,246,.12) 45%, transparent 70%); will-change:transform,opacity; animation:wv3Pulso 3s ease-in-out infinite; }
 .wv3 .win-brand{ color:var(--wg-hi) !important; text-shadow:0 0 18px rgba(139,92,246,.9), 0 0 6px rgba(242,201,76,.6) !important; }
 .wv3-gt{ color:var(--wp-hi) !important; text-shadow:0 0 12px rgba(139,92,246,.7); }
 .wv3-gt::after{ background:linear-gradient(90deg, rgba(196,161,255,.6), rgba(242,201,76,.3), transparent) !important; }
@@ -297,7 +293,7 @@ body.win-locked:has(.wv3) #main{
 
 /* tiles: 3D + reflejo + destello que las recorre */
 .wv3-tiles{ perspective:900px; }
-.wv3-tile{
+.wv3-tile{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
   --rx:0deg; --ry:0deg; --mx:50%; --my:50%;
   transform:rotateX(var(--rx)) rotateY(var(--ry)) translateZ(0); transform-style:preserve-3d; overflow:hidden;
   background:linear-gradient(160deg, rgba(139,92,246,.16), rgba(20,12,34,.55) 60%) !important; border:1px solid rgba(167,139,250,.22) !important;
@@ -305,16 +301,16 @@ body.win-locked:has(.wv3) #main{
   animation:wv3Entra .7s cubic-bezier(.2,.9,.25,1.2) both; animation-delay:calc(var(--i, 0) * 70ms + 150ms);
 }
 @keyframes wv3Entra{
-  0%{ opacity:0; transform:translateY(26px) scale(.92); filter:blur(6px) brightness(2.2); }
-  60%{ opacity:1; filter:blur(0) brightness(1.5); }
-  100%{ opacity:1; transform:none; filter:none; }
+  0%{ opacity:0; transform:translateY(22px) scale(.94); }
+  55%{ opacity:1; }
+  100%{ opacity:1; transform:none; }
 }
 .wv3-tile::before{ content:''; position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .2s;
   background:radial-gradient(260px circle at var(--mx) var(--my), rgba(255,233,168,.22), rgba(139,92,246,.18) 35%, transparent 60%); }
-.wv3-tile::after{ content:''; position:absolute; top:0; bottom:0; left:-60%; width:45%; pointer-events:none;
-  background:linear-gradient(105deg, transparent, rgba(255,240,200,.16), rgba(196,161,255,.18), transparent); transform:skewX(-18deg);
-  animation:wv3Brillo 6.5s ease-in-out infinite; animation-delay:calc(var(--i, 0) * 450ms + 1.2s); }
-@keyframes wv3Brillo{ 0%,70%{ left:-60%; } 100%{ left:130%; } }
+.wv3-tile::after{ content:''; position:absolute; top:0; bottom:0; left:0; width:45%; pointer-events:none; will-change:transform;
+  background:linear-gradient(105deg, transparent, rgba(255,240,200,.16), rgba(196,161,255,.18), transparent);
+  transform:translateX(-140%) skewX(-18deg); animation:wv3Brillo 7s ease-in-out infinite; animation-delay:calc(var(--i, 0) * 450ms + 1.2s); }
+@keyframes wv3Brillo{ 0%,72%{ transform:translateX(-140%) skewX(-18deg); } 100%{ transform:translateX(330%) skewX(-18deg); } }
 .wv3-tile:hover{ transform:rotateX(var(--rx)) rotateY(var(--ry)) translateY(-3px) scale(1.02) !important; border-color:rgba(242,201,76,.65) !important;
   box-shadow:0 22px 40px -18px rgba(139,92,246,.85), 0 0 0 1px rgba(242,201,76,.25), 0 0 28px -6px rgba(242,201,76,.45) !important; }
 .wv3-tile:hover::before{ opacity:1; }
@@ -335,4 +331,53 @@ body.win-locked:has(.wv3) #main{
 @media (max-width:860px){ .wv3-tile{ transform:none; } }
 /* la entrada nunca se congela (si la pestaña estaba en segundo plano, todo quedaba invisible) */
 body.win-paused .wv3 .wv3-tile, body.win-paused .wv3 .wv3-core, body.win-paused .wv3 .wv3-top, body.win-paused .wv3 .wv3-group{ animation-play-state:running !important; }
+
+/* ===== TODO EL PANEL: negro + morado eléctrico + dorado (6-dic-2026) ===== */
+:root{ --pp:#8B5CF6; --pp-hi:#C4A1FF; --pp-lo:#5B21B6; --pm-line:rgba(167,139,250,.16); --border:rgba(167,139,250,.16); --muted:#A89BC4; }
+body{
+  background:
+    radial-gradient(900px 560px at 6% -8%, rgba(139,92,246,.26), transparent 62%),
+    radial-gradient(700px 480px at 104% 4%, rgba(242,201,76,.10), transparent 60%),
+    radial-gradient(900px 600px at 60% 112%, rgba(109,40,217,.22), transparent 62%),
+    #06040A !important;
+}
+#pmParticulas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:0; pointer-events:none; }
+#app, #loginScreen{ position:relative; z-index:1; }
+/* tarjetas: cristal morado SIN desenfoque de fondo (era lo que más pesaba) */
+.card,.finance-acc-card,.score-cell{
+  background:linear-gradient(180deg, rgba(34,20,58,.86), rgba(13,9,22,.92)) !important;
+  border:1px solid rgba(167,139,250,.17) !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  box-shadow:0 1px 0 rgba(255,255,255,.05) inset, 0 20px 44px -24px rgba(0,0,0,.9), 0 0 34px -20px rgba(139,92,246,.6) !important;
+  transition:border-color .2s, box-shadow .2s;
+}
+.card:hover{ border-color:rgba(196,161,255,.32) !important; }
+.card::before{ background:linear-gradient(90deg, transparent, rgba(196,161,255,.55), rgba(242,201,76,.45), transparent) !important; }
+.page-title{ background:linear-gradient(100deg, #FFF3CF 0%, #F2C94C 35%, #C4A1FF 70%, #8B5CF6 100%); -webkit-background-clip:text; background-clip:text; color:transparent !important; }
+.page-title::after{ background:linear-gradient(90deg, #8B5CF6, #F2C94C) !important; }
+.pm-kpi .v.gold{ background:linear-gradient(100deg, #FFE9A8, #F2C94C 45%, #C4A1FF) !important; -webkit-background-clip:text !important; background-clip:text !important; }
+.pm-hello em{ background:linear-gradient(100deg, #F2C94C, #C4A1FF); -webkit-background-clip:text; background-clip:text; color:transparent; }
+/* botones */
+.btn:not(.secondary):not(.danger){ box-shadow:0 10px 24px -10px rgba(139,92,246,.75), 0 0 18px -8px rgba(242,201,76,.6), 0 1px 0 rgba(255,255,255,.5) inset !important; }
+.btn.secondary{ background:rgba(139,92,246,.08) !important; border:1px solid rgba(167,139,250,.28) !important; }
+.btn.secondary:hover{ background:rgba(139,92,246,.18) !important; border-color:rgba(196,161,255,.55) !important; }
+input:focus,select:focus,textarea:focus{ border-color:rgba(196,161,255,.7) !important; box-shadow:0 0 0 3px rgba(139,92,246,.22) !important; }
+:focus-visible{ outline-color:#C4A1FF; }
+/* barra de abajo (dock) */
+#sidebar{ background:linear-gradient(180deg, rgba(34,20,60,.82), rgba(12,8,22,.9)) !important; border:1px solid rgba(167,139,250,.24) !important;
+  box-shadow:0 18px 40px -16px rgba(0,0,0,.9), 0 0 30px -12px rgba(139,92,246,.6) !important; }
+.nav-item.active{ background:linear-gradient(135deg, #F2C94C, #C79A2E 55%, #8B5CF6 130%) !important; box-shadow:0 8px 22px -8px rgba(139,92,246,.8), 0 0 14px -4px rgba(242,201,76,.6) !important; }
+.nav-item:not(.active):hover .nav-icon{ color:#C4A1FF !important; }
+/* ventanas */
+.modal{ background:linear-gradient(180deg, rgba(38,22,66,.97), rgba(14,9,24,.98)) !important; border:1px solid rgba(167,139,250,.3) !important;
+  box-shadow:0 40px 80px -30px rgba(0,0,0,.95), 0 0 50px -20px rgba(139,92,246,.7) !important; }
+.modal-overlay{ background:rgba(6,3,12,.72) !important; }
+/* tablas y chips */
+table th{ color:#B9A6E6 !important; }
+tbody tr:hover{ background:rgba(139,92,246,.07) !important; }
+.pm-chip{ border-color:rgba(167,139,250,.3) !important; }
+.pm-chip:hover{ background:rgba(139,92,246,.18) !important; }
+.pm-pill{ background:rgba(139,92,246,.14) !important; color:#D9C8FF !important; }
+.pm-pill.warn{ background:rgba(242,201,76,.14) !important; color:#FFE08A !important; }
+::-webkit-scrollbar-thumb{ background:rgba(139,92,246,.35) !important; border-radius:10px; }
 /* MORADO-FIN */

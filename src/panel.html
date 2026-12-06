@@ -3859,52 +3859,64 @@ let winPowerRefresh = null;
 // late. Es solo adorno: no toca ninguna función de Win. Se pausa sola cuando la pestaña no se ve.
 let winFxRaf = 0, winFxLevel = 0, winHudTimer = 0;
 document.addEventListener('visibilitychange', ()=>{ document.body.classList.toggle('win-paused', document.hidden); });
-// Win v3: partículas de fondo (dorado + morado) y tarjetas que se inclinan en 3D con el mouse
-let wv3Raf = 0;
+// Win v3: tarjetas que se inclinan en 3D con el mouse (las partículas ahora son de todo el panel: pmParticulas)
 function wv3Efectos(){
   const raiz = document.querySelector('.wv3'); if(!raiz) return;
-  const reducir = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // 3D + reflejo que sigue al mouse
   raiz.querySelectorAll('.wv3-tile').forEach(t=>{
+    let pend = null;
     t.addEventListener('pointermove', (e)=>{
       if(e.pointerType !== 'mouse') return;
-      const r = t.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      t.style.setProperty('--rx', ((0.5 - y) * 14).toFixed(2) + 'deg');
-      t.style.setProperty('--ry', ((x - 0.5) * 16).toFixed(2) + 'deg');
-      t.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
-      t.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+      const primero = !pend; pend = e;
+      if(!primero) return;
+      requestAnimationFrame(()=>{ // máximo una vez por cuadro
+        const ev = pend; pend = null; if(!ev) return;
+        const r = t.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+        t.style.setProperty('--rx', ((0.5 - y) * 12).toFixed(1) + 'deg');
+        t.style.setProperty('--ry', ((x - 0.5) * 14).toFixed(1) + 'deg');
+        t.style.setProperty('--mx', (x * 100).toFixed(0) + '%');
+        t.style.setProperty('--my', (y * 100).toFixed(0) + '%');
+      });
     });
-    t.addEventListener('pointerleave', ()=>{ t.style.setProperty('--rx', '0deg'); t.style.setProperty('--ry', '0deg'); });
+    t.addEventListener('pointerleave', ()=>{ pend = null; t.style.setProperty('--rx', '0deg'); t.style.setProperty('--ry', '0deg'); });
   });
   // seguro: si la animación de entrada no avanzó (pestaña en segundo plano, equipo lento), se muestra todo igual
   setTimeout(()=>{ try{ raiz.querySelectorAll('.wv3-core,.wv3-top,.wv3-group,.wv3-tile').forEach(e=>e.getAnimations().forEach(a=>{ if(a.animationName === 'wv3Entra' && !a.currentTime) a.finish(); })); }catch(e){} }, 2500);
-  // partículas
-  cancelAnimationFrame(wv3Raf);
-  if(reducir) return;
-  const cv = document.createElement('canvas'); cv.className = 'wv3-particulas'; cv.setAttribute('aria-hidden', 'true');
-  raiz.prepend(cv);
-  const ctx = cv.getContext('2d'); let W = 0, H = 0; const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const medir = ()=>{ W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
-  medir(); window.addEventListener('resize', medir);
-  const N = Math.round(Math.min(90, Math.max(35, W * H / 22000)));
-  const nueva = (abajo)=>({ x: Math.random() * W, y: abajo ? H + 10 : Math.random() * H, r: 0.6 + Math.random() * 1.9, v: 0.18 + Math.random() * 0.55, d: (Math.random() - 0.5) * 0.3, f: Math.random() * 6.28, oro: Math.random() < 0.6 });
-  const ps = Array.from({ length: N }, ()=>nueva(false));
-  const paso = ()=>{
-    if(!document.body.contains(cv)){ window.removeEventListener('resize', medir); return; }
+}
+
+// Partículas doradas y moradas de fondo para TODO el panel (dic-2026). Livianas: sin sombras (se dibuja una
+// imagen ya hecha), 30 cuadros por segundo, pocas en el celular, y se detienen con la pestaña oculta.
+function pmParticulas(){
+  if(document.getElementById('pmParticulas')) return;
+  if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = document.createElement('canvas'); cv.id = 'pmParticulas'; cv.setAttribute('aria-hidden', 'true');
+  document.body.prepend(cv);
+  const ctx = cv.getContext('2d'); const dpr = Math.min(1.5, window.devicePixelRatio || 1); let W = 0, H = 0;
+  const sprite = (c)=>{ const k = document.createElement('canvas'); k.width = k.height = 32; const g = k.getContext('2d');
+    const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, c[0]); gr.addColorStop(.25, c[1]); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return k; };
+  /* MORADO-INICIO */const oro = sprite(['rgba(255,240,190,1)', 'rgba(242,201,76,.55)']), mor = sprite(['rgba(225,205,255,1)', 'rgba(139,92,246,.55)']);/* MORADO-FIN */
+  let ps = [];
+  const nueva = (abajo)=>({ x: Math.random() * W, y: abajo ? H + 10 : Math.random() * H, s: 5 + Math.random() * 9, v: 0.25 + Math.random() * 0.7, d: (Math.random() - 0.5) * 0.35, f: Math.random() * 6.28, o: Math.random() < 0.55 });
+  const medir = ()=>{ W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = W < 700 ? 18 : Math.min(42, Math.round(W * H / 40000)); ps = Array.from({ length: n }, ()=>nueva(false)); };
+  medir(); addEventListener('resize', medir);
+  let ultimo = 0;
+  const paso = (t)=>{
+    requestAnimationFrame(paso);
+    if(document.hidden || t - ultimo < 33) return; // ~30 cuadros por segundo
+    ultimo = t;
     ctx.clearRect(0, 0, W, H);
     for(const p of ps){
-      p.y -= p.v; p.f += 0.03; p.x += p.d + Math.sin(p.f) * 0.25;
-      if(p.y < -10) Object.assign(p, nueva(true));
-      const a = 0.35 + Math.sin(p.f * 1.7) * 0.3;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283);
-      /* MORADO-INICIO */ctx.fillStyle = p.oro ? `rgba(248,215,120,${a})` : `rgba(168,110,255,${a})`;
-      ctx.shadowBlur = 8; ctx.shadowColor = p.oro ? 'rgba(248,200,90,.9)' : 'rgba(150,90,255,.9)';/* MORADO-FIN */
-      ctx.fill();
+      p.y -= p.v; p.f += 0.04; p.x += p.d + Math.sin(p.f) * 0.3;
+      if(p.y < -16) Object.assign(p, nueva(true));
+      ctx.globalAlpha = 0.35 + Math.sin(p.f * 1.6) * 0.3;
+      ctx.drawImage(p.o ? oro : mor, p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
     }
-    wv3Raf = requestAnimationFrame(paso);
   };
-  wv3Raf = requestAnimationFrame(paso);
+  requestAnimationFrame(paso);
 }
+document.addEventListener('DOMContentLoaded', pmParticulas); if(document.readyState !== 'loading') pmParticulas();
+
 function winHudInit(){
   clearInterval(winHudTimer);
   const tick = ()=>{ const el = document.getElementById('winHudClock'); if(el) el.textContent = new Date(Date.now() - 5*3600*1000).toISOString().slice(11,16); };
@@ -10835,7 +10847,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, win morado';
+const PANEL_VERSION = '6 dic, todo morado';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
