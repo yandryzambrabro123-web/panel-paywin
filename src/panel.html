@@ -3684,7 +3684,6 @@ function renderWin(){
         <button class="win-icon-btn" id="winMemoryBtn" title="Lo que Win sabe de ti" aria-label="Lo que Win sabe de ti">${winIcon('memoria')}<span class="win-lbl">Memoria</span>${state.winMemory.length ? `<span class="win-icon-badge">${state.winMemory.length}</span>` : ''}</button>
         <button class="win-icon-btn" id="winNumbersBtn" title="Números de WhatsApp" aria-label="Números de WhatsApp">${winIcon('telefono')}<span class="win-lbl">Números</span></button>
         <button class="win-icon-btn" id="winTemplatesBtn" title="Imágenes guardadas" aria-label="Imágenes guardadas">${winIcon('imagen')}<span class="win-lbl">Imágenes</span>${state.winTemplates.length ? `<span class="win-icon-badge">${state.winTemplates.length}</span>` : ''}</button>
-        <button class="win-icon-btn" id="winMicModeBtn" title="${winModoManual() ? 'Micrófono manual · toca para pasar a escucha automática' : 'Escucha automática · toca para pasar a micrófono manual'}" aria-label="Cambiar modo del micrófono">${winIcon(winModoManual() ? 'mic' : 'ojo')}<span class="win-lbl">${winModoManual() ? 'Mic manual' : 'Mic auto'}</span></button>
         </div>
       </header>
       <div class="wv3-grid">
@@ -3824,7 +3823,7 @@ function renderWin(){
   document.getElementById('winMemoryBtn').onclick = openWinMemoryModal;
   document.getElementById('winTemplatesBtn').onclick = openWinTemplatesModal;
   document.getElementById('winNumbersBtn').onclick = openWinNumbersModal;
-  document.getElementById('winMicModeBtn').onclick = ()=>{
+  if(document.getElementById('winMicModeBtn')) document.getElementById('winMicModeBtn').onclick = ()=>{
     const manual = winModoManual();
     if(!manual || confirm('La escucha automática capta todo lo que se oiga alrededor (incluida la gente de la oficina). ¿Cambiar a escucha automática?')){
       try{ localStorage.setItem('winMicAuto', manual ? '1' : '0'); }catch(e){}
@@ -10885,7 +10884,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, mas rapido';
+const PANEL_VERSION = '6 dic, sin mic manual';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
