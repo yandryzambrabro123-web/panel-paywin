@@ -141,7 +141,7 @@ const MASPARLEY_LINK = 'https://mas1x2.com/JoinPlatform/PAYWIN';
 function conMasparley(texto) {
   const t = String(texto || '').trim();
   if (!t || t.includes('mas1x2.com/JoinPlatform/PAYWIN')) return t;
-  return `${t}\n\n🎯 Stakes 👉 ${STAKES_LINK}\n🔴 Más Parley 👉 ${MASPARLEY_LINK}`;
+  return `${t}\n\n📢 Canal de anuncios de *STAKES* 👉 ${STAKES_LINK}\n🔴 Crea tu cuenta de *Más Parley* 👉 ${MASPARLEY_LINK}`;
 }
 
 // Imágenes FIJAS de piezas del protocolo: si un paso está aquí, sale esta foto (el texto sigue siendo el de la publicidad guardada).
@@ -155,17 +155,24 @@ const IMAGEN_FIJA = {
 // Comunidad de stakes (grupo de WhatsApp nuevo, 6 dic 2026): va en las 3 piezas junto al registro de Más Parley.
 const STAKES_LINK = 'https://chat.whatsapp.com/CZtEJjh9WWA3OFbEZgfUf4';
 const TEXTO_FIJO = {
-  'protocolo buenos días': `☀️ *¡Buenos días, PAYWIN!*
-🎯 Stakes 👉 ${STAKES_LINK}
-🔴 Más Parley 👉 ${MASPARLEY_LINK}`,
-  'protocolo recargas y retiros': `💰 *Recargas desde $1 · Retiros desde $5*
+  'protocolo buenos días': `☀️ *¡Buenos días, comunidad PAYWIN!*
+Arrancamos el día con todo 💪 Recarga, juega y retira con nosotros, rápido y seguro.
+
+📲 Recargas y retiros: *0963966434*
+📢 Canal de anuncios de *STAKES* 👉 ${STAKES_LINK}
+🔴 Crea tu cuenta de *Más Parley* 👉 ${MASPARLEY_LINK}`,
+  'protocolo recargas y retiros': `💰 *RECARGAS Y RETIROS CON PAYWIN*
+Recarga desde *$1* y retira desde *$5* en *Más 1x2, Ecuabet y Ecuazino*. Escríbenos y te atendemos directo ⚡
+
 📲 *0963966434*
-🎯 Stakes 👉 ${STAKES_LINK}
-🔴 Más Parley 👉 ${MASPARLEY_LINK}`,
-  'protocolo se agente': `🏆 *Sé agente de Más Parley y crea tu agencia*
-📲 *0963966434*
-🎯 Stakes 👉 ${STAKES_LINK}
-🔴 Más Parley 👉 ${MASPARLEY_LINK}`
+📢 Canal de anuncios de *STAKES* 👉 ${STAKES_LINK}
+🔴 Crea tu cuenta de *Más Parley* 👉 ${MASPARLEY_LINK}`,
+  'protocolo se agente': `🏆 *DEJA DE SER SOLO UN JUGADOR*
+Sé agente de *Más Parley* con PAYWIN: administra tu propia plataforma, ten tus propios clientes y genera ingresos con cada recarga y retiro.
+
+📲 Escríbeme y crea tu agencia: *0963966434*
+📢 Canal de anuncios de *STAKES* 👉 ${STAKES_LINK}
+🔴 Crea tu cuenta de *Más Parley* 👉 ${MASPARLEY_LINK}`
 };
 
 // PRUEBA: manda las piezas SOLO al WhatsApp del dueño (no a los grupos) y no marca nada como mandado.

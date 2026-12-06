@@ -7755,7 +7755,7 @@ const WIN_STAKES_LINK = 'https://chat.whatsapp.com/CZtEJjh9WWA3OFbEZgfUf4';
 function winAsegurarMasparley(texto){
   const t = String(texto || '').trim();
   if(!t || t.includes('mas1x2.com/JoinPlatform/PAYWIN')) return t;
-  return `${t}\n\n🎯 Stakes 👉 ${WIN_STAKES_LINK}\n🔴 Más Parley 👉 ${WIN_MASPARLEY_LINK}`;
+  return `${t}\n\n📢 Canal de anuncios de *STAKES* 👉 ${WIN_STAKES_LINK}\n🔴 Crea tu cuenta de *Más Parley* 👉 ${WIN_MASPARLEY_LINK}`;
 }
 // Cualquier otro celular ecuatoriano que aparezca en el texto se cambia por el número activo.
 function winCorregirTel(texto){
@@ -11026,7 +11026,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, prueba a una comunidad';
+const PANEL_VERSION = '6 dic, copies con contexto';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
