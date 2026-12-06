@@ -3579,7 +3579,7 @@ const WIN_SEED_MEMORY = [
   'Trabaja en Benderam, una red de agentes de apuestas deportivas en Ecuador, con horario de 10am a 7pm.',
   'Tiene cuatro agencias de pronósticos propias y una comunidad que gestiona bajo la marca PayWin.',
   'PayWin es su marca de recargas y retiros de casas de apuestas.',
-  'Vende stakes diarios y tiene un grupo VIP de apuestas además de comunidades gratis; consigue clientes con lives nocturnos y de TikTok.',
+  'Todos sus picks son gratis en sus comunidades (ya no hay VIP ni regalito) y vende el stake de pago diario; consigue clientes con lives nocturnos y de TikTok.',
   'Su colaborador Ayrton trabaja con él en PayWin y gana por comisión: 20% de la ganancia en apuestas y 25% de la venta de stakes del día.',
   'Tiene un socio que ve las ventas de stakes, con acceso restringido en el panel solo a esa sección.',
   'Está desarrollando su propia plataforma de pronósticos deportivos en Ecuador, con un modelo de comisiones para agentes y trabajando directo con Altenar como proveedor de cuotas.',
@@ -5550,12 +5550,11 @@ const WIN_GROUPS = [
   { nombre: 'Gratis 1', link: 'https://chat.whatsapp.com/LUr5xcMMas5LrupdiGO24p', jid: '120363407344055933@g.us' },
   { nombre: 'Gratis 2', link: 'https://chat.whatsapp.com/GvqDG0ejTRv2eWJ18aJ3De', jid: '120363429858156393@g.us' },
   { nombre: 'Gratis 3', link: 'https://chat.whatsapp.com/HIb82bDAZHI4wAGXTadBve', jid: '120363429029021293@g.us' },
-  { nombre: 'VIP', link: 'https://chat.whatsapp.com/GQ0QxxU85LTH222xshkrrA', jid: '120363411532196622@g.us' },
-  { nombre: 'VIP Más Parley', link: 'https://chat.whatsapp.com/CKflDIZfyFh9cHPgTYiobt', jid: '120363411657541281@g.us' }
+  // 05-dic-2026: ya no hay VIP; se quitaron los grupos "VIP" (120363411532196622@g.us) y "VIP Más Parley" (120363411657541281@g.us)
 ];
 const WIN_DESTINOS = WIN_GROUPS.map(g => g.nombre);
 // Canales privados de Telegram a donde también se puede mandar la apuesta GANADA (en verde)
-const WIN_CANALES_GANADA = ['Canal stake de pago', 'Canal regalito del día'];
+const WIN_CANALES_GANADA = ['Canal stake de pago']; // el canal del regalito ya no existe (05-dic-2026)
 // Tipo de sticker separador según lo que se manda (el bot manda "APUESTA VIP", "APUESTA GRATIS", etc.)
 function winSepTipo(kind, grupo){
   if(kind === 'ganada') return 'ganada';
@@ -10223,7 +10222,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '5 dic, clientes';
+const PANEL_VERSION = '5 dic, sin VIP';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){

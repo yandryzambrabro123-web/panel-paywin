@@ -859,8 +859,9 @@ function montar(app, stakes, extra) {
   });
 
   // Revisión de vencidos cada 10 minutos (hace algo solo desde las 9am y si hay alguien vencido).
-  setInterval(() => { procesarVencidos().catch((e) => console.error('vencidos VIP:', e.message)); }, 10 * 60 * 1000);
-  setTimeout(() => { procesarVencidos().catch(() => {}); }, 90 * 1000);
+  // 05-dic-2026: ya no hay VIP (Yandry borra el grupo a mano). Apagada la revisión de vencidos y su mensaje de "reactiva tu membresía".
+  // setInterval(() => { procesarVencidos().catch((e) => console.error('vencidos VIP:', e.message)); }, 10 * 60 * 1000);
+  // setTimeout(() => { procesarVencidos().catch(() => {}); }, 90 * 1000);
 }
 
 module.exports = { montar, enviarAlGrupoVip, VIP_WHATSAPP_JID, diasRestantes, procesarVencidos, sacarVencidos, desactivarMiembro, moverActivos, infoGrupoVip, textoReporteMover };

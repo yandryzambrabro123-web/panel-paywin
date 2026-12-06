@@ -341,10 +341,11 @@ function montar(app, stakes, extra) {
     }
   });
 
-  const ciclo = () => { revisarRegalito().catch((e) => console.error('Regalito:', e.message)); revisarStakes().catch((e) => console.error('Disp. stakes:', e.message)); };
+  // 05-dic-2026: ya no hay regalito; solo se sigue revisando lo del stake de pago.
+  const ciclo = () => { revisarStakes().catch((e) => console.error('Disp. stakes:', e.message)); };
   setInterval(ciclo, 3 * 60 * 1000);
   setTimeout(ciclo, 60 * 1000);
-  setTimeout(rescatarPendientes, 20 * 1000);
+  // setTimeout(rescatarPendientes, 20 * 1000); // regalito apagado (05-dic-2026)
 }
 
 module.exports = { montar, publicar, revisarStakes, revisarRegalito };

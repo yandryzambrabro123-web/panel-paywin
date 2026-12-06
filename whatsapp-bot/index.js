@@ -159,6 +159,14 @@ iniciarConexion().catch((e) => console.error('Error iniciando la conexión con W
 
 const app = express();
 app.use(express.json({ limit: '15mb' }));
+// 05-dic-2026: ya no hay VIP ni regalito. Sus links públicos de registro quedan cerrados (van antes que
+// las rutas de vip.js y regalito.js, así que Express responde esto primero). El stake de pago sigue igual.
+const PAGINA_CERRADA = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PAYWIN</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#07080b;color:#f3ead6;font-family:system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+.c{max-width:420px;border:1px solid #6b5a33;border-radius:18px;padding:28px 22px;background:linear-gradient(180deg,#14110b,#0b0a07)}h1{color:#e6c068;font-size:22px;margin:0 0 12px}p{color:#cfc4ad;line-height:1.5;margin:8px 0}</style></head>
+<body><div class="c"><h1>🔥 PAYWIN</h1><p>Este registro ya no está disponible.</p><p><b>Ahora todos nuestros picks son GRATIS.</b> 💥</p><p>Sigue nuestras comunidades para recibirlos.</p></div></body></html>`;
+['/vip', '/regalito'].forEach((r) => app.get(r, (req, res) => res.set('Cache-Control', 'no-store').type('html').send(PAGINA_CERRADA)));
+['/vip/registro', '/regalito/registro'].forEach((r) => app.post(r, (req, res) => res.status(410).json({ error: 'Este registro ya no está disponible. Ahora todos los picks son gratis.' })));
 const stakes = require('./stakes');
 stakes.montar(app); // registro público del Stake de pago + aprobación por Telegram
 // Registro público del VIP + salida automática de los vencidos (todo por Telegram).
