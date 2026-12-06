@@ -7362,25 +7362,44 @@ async function winMarcaAgua(base64, mediaType, tipo){
     if(!logo){ alert('No pude cargar el logo: la imagen saldría SIN logo. Recarga el panel e intenta de nuevo.'); return { base64, mediaType }; }
     const img = await new Promise((ok, no)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = no; i.src = 'data:' + (mediaType || 'image/jpeg') + ';base64,' + base64; });
     if(tipo === 'gratis'){
-      // Franja negra debajo de la captura con el logo chico + "APUESTA GRATIS": la captura (y el código) queda 100% libre.
-      const lado = Math.max(40, Math.round(img.width * 0.09)); // lo más chico posible, en franja aparte: nunca tapa el código
-      const banda = Math.round(lado * 1.2);
-      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height + banda;
+      // Franja negra DEBAJO de la captura (nunca tapa el código): logo chico + "PICK ANALIZADO 100% POR LA AGENCIA PAYWIN"
+      // y debajo "Si ves este pick en otra comunidad o grupo, repórtalo y se te dará una recompensa." (6-dic-2026)
+      const W = img.width;
+      const lado = Math.max(40, Math.round(W * 0.09));
+      const pad = Math.round(lado * 0.28), hueco = Math.round(lado * 0.22);
+      const anchoTxt = W - pad * 2 - lado - hueco;
+      const titulo = 'PICK ANALIZADO 100% POR LA AGENCIA PAYWIN';
+      const sub = 'Si ves este pick en otra comunidad o grupo, repórtalo y se te dará una recompensa.';
+      const mc = document.createElement('canvas').getContext('2d');
+      const ajustar = (txt, peso, max, ancho)=>{ let f = max; mc.font = `${peso} ${f}px Arial, Helvetica, sans-serif`; const w = mc.measureText(txt).width; if(w > ancho) f = Math.max(8, Math.floor(f * ancho / w)); return f; };
+      // subtítulo en 1 o 2 líneas para que no quede diminuto
+      const fT = ajustar(titulo, 800, Math.round(lado * 0.36), anchoTxt);
+      let fS = Math.round(fT * 0.78), lineas = [sub];
+      mc.font = `600 ${fS}px Arial, Helvetica, sans-serif`;
+      if(mc.measureText(sub).width > anchoTxt){
+        const pal = sub.split(' '); let a = '', b = '';
+        for(const p of pal){ if(!b && mc.measureText((a ? a + ' ' : '') + p).width <= anchoTxt) a = (a ? a + ' ' : '') + p; else b = (b ? b + ' ' : '') + p; }
+        lineas = b ? [a, b] : [a];
+        lineas.forEach(l=>{ fS = Math.min(fS, ajustar(l, 600, fS, anchoTxt)); });
+      }
+      const altoTxt = fT * 1.15 + lineas.length * fS * 1.25 + fT * 0.25;
+      const banda = Math.round(Math.max(lado, altoTxt) + pad * 2);
+      const c = document.createElement('canvas'); c.width = W; c.height = img.height + banda;
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#0b0906'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(img, 0, 0);
-      ctx.fillStyle = '#d9b45a'; ctx.fillRect(0, img.height, c.width, Math.max(2, Math.round(lado * 0.04)));
-      const etiqueta = WIN_ETIQUETA_TIPO.gratis;
-      let fuente = Math.round(lado * 0.34);
-      ctx.font = `800 ${fuente}px Arial, Helvetica, sans-serif`;
-      let tw = ctx.measureText(etiqueta).width;
-      const hueco = Math.round(lado * 0.25);
-      if(lado + hueco + tw > c.width * 0.92){ fuente = Math.floor(fuente * (c.width * 0.92 - lado - hueco) / tw); ctx.font = `800 ${fuente}px Arial, Helvetica, sans-serif`; tw = ctx.measureText(etiqueta).width; }
-      const x0 = Math.round((c.width - (lado + hueco + tw)) / 2), cy = img.height + Math.round(banda / 2);
-      ctx.save(); ctx.beginPath(); ctx.arc(x0 + lado/2, cy, lado * 0.47, 0, Math.PI * 2); ctx.clip();
-      ctx.drawImage(logo, x0, cy - lado/2, lado, lado); ctx.restore();
-      ctx.fillStyle = '#f2d27a'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(etiqueta, x0 + lado + hueco, cy + 1);
+      ctx.fillStyle = '#d9b45a'; ctx.fillRect(0, img.height, W, Math.max(2, Math.round(lado * 0.04)));
+      const cy = img.height + Math.round(banda / 2);
+      ctx.save(); ctx.beginPath(); ctx.arc(pad + lado/2, cy, lado * 0.47, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(logo, pad, cy - lado/2, lado, lado); ctx.restore();
+      const tx = pad + lado + hueco;
+      let ty = cy - altoTxt / 2;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const g = ctx.createLinearGradient(0, ty, 0, ty + fT); g.addColorStop(0, '#f6e2a0'); g.addColorStop(1, '#c8962e');
+      ctx.fillStyle = g; ctx.font = `800 ${fT}px Arial, Helvetica, sans-serif`; ctx.fillText(titulo, tx, ty);
+      ty += fT * 1.4;
+      ctx.fillStyle = '#efe6cf'; ctx.font = `600 ${fS}px Arial, Helvetica, sans-serif`;
+      lineas.forEach(l=>{ ctx.fillText(l, tx, ty); ty += fS * 1.25; });
       const urlG = c.toDataURL('image/jpeg', 0.92);
       return { base64: urlG.split(',')[1], mediaType: 'image/jpeg' };
     }
