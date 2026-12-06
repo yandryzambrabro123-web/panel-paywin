@@ -30,8 +30,14 @@ def _rg(m):
     w = _warm(int(m.group(2)), int(m.group(3)), int(m.group(4)))
     return m.group(0) if not w else '%s(%d,%d,%d' % ((m.group(1),) + w)
 # todo tono azulado/frío pasa a negro cálido con oro (sin azul en ninguna parte)
+# EXCEPTO lo que está entre /* MORADO-INICIO */ y /* MORADO-FIN */ (branding morado de Win, 6-dic-2026)
+_guardados = []
+def _guardar(m):
+    _guardados.append(m.group(0)); return '@@MORADO%d@@' % (len(_guardados) - 1)
+h = re.sub(r'/\* MORADO-INICIO \*/.*?/\* MORADO-FIN \*/', _guardar, h, flags=re.S)
 h = re.sub(r'#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b', _hx, h)
 h = re.sub(r'(rgba?)\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)', _rg, h)
+for _i, _g in enumerate(_guardados): h = h.replace('@@MORADO%d@@' % _i, _g)
 open(f'{R}/index.html', 'w', encoding='utf-8').write(h)
 shutil.copy(f'{R}/tools/v2/sw.js', f'{R}/sw.js')
 shutil.copy(f'{R}/tools/v2/manifest.json', f'{R}/manifest.json')

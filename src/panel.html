@@ -3639,16 +3639,8 @@ function renderWin(){
   const sent = outboxRows.filter(o=>o.status==='enviado');
   const reminderRows = [...state.winReminders].filter(r=>!r.done).sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999') || (a.dueTime||'99:99').localeCompare(b.dueTime||'99:99'));
 
-  // ---- datos de hoy para la franja de arriba (dic-2026, Win v3) ----
-  const hoyEC = winGanFechaMas(0);
-  const esHoy = (d)=>String(d || '').slice(0,10) === hoyEC;
-  const gratisHoy = (state.freeBets || []).filter(b=>esHoy(b.date)).length;
-  const stakesHoy = (state.stakes || []).filter(b=>esHoy(b.date)).length;
-  const hace7 = Date.now() - 7 * 864e5;
-  const ult7 = [...(state.freeBets || []), ...(state.stakes || [])].filter(b=>new Date(b.date).getTime() >= hace7);
-  const g7 = ult7.filter(b=>b.result === 'won').length, p7 = ult7.filter(b=>b.result === 'lost').length;
-  const efect7 = g7 + p7 ? Math.round(g7 / (g7 + p7) * 100) + '%' : '—';
-  const tile = (id, ico, t, d)=>`<button class="wv3-tile" id="${id}" type="button"><i class="wv3-ic">${winIcon(ico)}</i><span>${t}</span><small>${d}</small></button>`;
+  let tileN = 0;
+  const tile = (id, ico, t, d)=>`<button class="wv3-tile" id="${id}" type="button" style="--i:${tileN++}"><i class="wv3-ic">${winIcon(ico)}</i><span>${t}</span><small>${d}</small></button>`;
 
   document.getElementById('main').innerHTML = `
     <div class="win-fullscreen wv3">
@@ -3737,12 +3729,6 @@ function renderWin(){
           <button class="win-type-toggle" id="winTypeToggleBtn" style="display:none;">Prefiero escribir</button>
         </section>
         <section class="wv3-side">
-          <div class="wv3-stats">
-            <div class="wv3-stat"><small>Apuestas gratis hoy</small><b>${gratisHoy}</b></div>
-            <div class="wv3-stat"><small>Stakes hoy</small><b>${stakesHoy}</b></div>
-            <div class="wv3-stat"><small>Efectividad 7 días</small><b>${efect7}</b><em>${g7} ganadas · ${p7} perdidas</em></div>
-            <div class="wv3-stat"><small>Recordatorios</small><b>${reminderRows.length}</b><em>${pending.length ? pending.length + ' por enviar' : 'al día'}</em></div>
-          </div>
           <div class="wv3-group">
             <div class="wv3-gt"><span>Apuestas</span></div>
             <div class="wv3-tiles">
@@ -3822,6 +3808,7 @@ function renderWin(){
   actualizarPower();
   winFxInit();
   winHudInit();
+  wv3Efectos();
   // la caja para escribir ahora está siempre a la vista (Win v3)
   document.getElementById('winMemoryBtn').onclick = openWinMemoryModal;
   document.getElementById('winTemplatesBtn').onclick = openWinTemplatesModal;
@@ -3872,6 +3859,52 @@ let winPowerRefresh = null;
 // late. Es solo adorno: no toca ninguna función de Win. Se pausa sola cuando la pestaña no se ve.
 let winFxRaf = 0, winFxLevel = 0, winHudTimer = 0;
 document.addEventListener('visibilitychange', ()=>{ document.body.classList.toggle('win-paused', document.hidden); });
+// Win v3: partículas de fondo (dorado + morado) y tarjetas que se inclinan en 3D con el mouse
+let wv3Raf = 0;
+function wv3Efectos(){
+  const raiz = document.querySelector('.wv3'); if(!raiz) return;
+  const reducir = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 3D + reflejo que sigue al mouse
+  raiz.querySelectorAll('.wv3-tile').forEach(t=>{
+    t.addEventListener('pointermove', (e)=>{
+      if(e.pointerType !== 'mouse') return;
+      const r = t.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      t.style.setProperty('--rx', ((0.5 - y) * 14).toFixed(2) + 'deg');
+      t.style.setProperty('--ry', ((x - 0.5) * 16).toFixed(2) + 'deg');
+      t.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+      t.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+    });
+    t.addEventListener('pointerleave', ()=>{ t.style.setProperty('--rx', '0deg'); t.style.setProperty('--ry', '0deg'); });
+  });
+  // seguro: si la animación de entrada no avanzó (pestaña en segundo plano, equipo lento), se muestra todo igual
+  setTimeout(()=>{ try{ raiz.querySelectorAll('.wv3-core,.wv3-top,.wv3-group,.wv3-tile').forEach(e=>e.getAnimations().forEach(a=>{ if(a.animationName === 'wv3Entra' && !a.currentTime) a.finish(); })); }catch(e){} }, 2500);
+  // partículas
+  cancelAnimationFrame(wv3Raf);
+  if(reducir) return;
+  const cv = document.createElement('canvas'); cv.className = 'wv3-particulas'; cv.setAttribute('aria-hidden', 'true');
+  raiz.prepend(cv);
+  const ctx = cv.getContext('2d'); let W = 0, H = 0; const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const medir = ()=>{ W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  medir(); window.addEventListener('resize', medir);
+  const N = Math.round(Math.min(90, Math.max(35, W * H / 22000)));
+  const nueva = (abajo)=>({ x: Math.random() * W, y: abajo ? H + 10 : Math.random() * H, r: 0.6 + Math.random() * 1.9, v: 0.18 + Math.random() * 0.55, d: (Math.random() - 0.5) * 0.3, f: Math.random() * 6.28, oro: Math.random() < 0.6 });
+  const ps = Array.from({ length: N }, ()=>nueva(false));
+  const paso = ()=>{
+    if(!document.body.contains(cv)){ window.removeEventListener('resize', medir); return; }
+    ctx.clearRect(0, 0, W, H);
+    for(const p of ps){
+      p.y -= p.v; p.f += 0.03; p.x += p.d + Math.sin(p.f) * 0.25;
+      if(p.y < -10) Object.assign(p, nueva(true));
+      const a = 0.35 + Math.sin(p.f * 1.7) * 0.3;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283);
+      /* MORADO-INICIO */ctx.fillStyle = p.oro ? `rgba(248,215,120,${a})` : `rgba(168,110,255,${a})`;
+      ctx.shadowBlur = 8; ctx.shadowColor = p.oro ? 'rgba(248,200,90,.9)' : 'rgba(150,90,255,.9)';/* MORADO-FIN */
+      ctx.fill();
+    }
+    wv3Raf = requestAnimationFrame(paso);
+  };
+  wv3Raf = requestAnimationFrame(paso);
+}
 function winHudInit(){
   clearInterval(winHudTimer);
   const tick = ()=>{ const el = document.getElementById('winHudClock'); if(el) el.textContent = new Date(Date.now() - 5*3600*1000).toISOString().slice(11,16); };
@@ -10802,7 +10835,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, win v3';
+const PANEL_VERSION = '6 dic, win morado';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){

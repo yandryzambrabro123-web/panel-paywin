@@ -237,3 +237,102 @@ body.win-locked .win-fullscreen.wv3{
   .wv3-core .win-aura-wrap{ width:420px; margin:-100px -60px -96px !important; }
   .wv3 .win-power-btn{ min-width:0; padding:12px 8px; }
 }
+
+/* MORADO-INICIO */
+/* =====================================================================
+   WIN v3 · branding morado eléctrico + dorado (6-dic-2026)
+   Efectos: partículas de fondo, luz que recorre las tarjetas, bordes con luz animada,
+   entrada escalonada con destello y tarjetas 3D con reflejo.
+   ===================================================================== */
+.wv3{ --wp:#8B5CF6; --wp-hi:#C4A1FF; --wp-lo:#5B21B6; --wg:#F2C94C; --wg-hi:#FFE9A8; }
+body.win-locked:has(.wv3) #main{
+  background:
+    radial-gradient(ellipse 50% 45% at 18% 30%, rgba(139,92,246,.28), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 88% 12%, rgba(242,201,76,.14), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 70% 100%, rgba(109,40,217,.25), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 50%, rgba(0,0,0,.6) 100%), #06040A !important;
+}
+.wv3::before{ background-image:linear-gradient(rgba(167,139,250,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(167,139,250,.08) 1px, transparent 1px) !important; }
+.wv3::after{ background:linear-gradient(90deg, transparent, rgba(196,161,255,.7), rgba(255,233,168,.6), transparent) !important; }
+.wv3 > :not(.win-intro):not(.wv3-particulas){ position:relative; z-index:1; }
+.wv3 > .wv3-particulas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:0; pointer-events:none; }
+
+/* título */
+.wv3-kicker{ color:var(--wp-hi); text-shadow:0 0 14px rgba(139,92,246,.8); }
+.wv3-h1{ background:linear-gradient(100deg, #FFF3CF 0%, var(--wg) 30%, var(--wp-hi) 55%, var(--wp) 75%, var(--wg) 100%); background-size:220% 100%;
+  -webkit-background-clip:text; background-clip:text; color:transparent; animation:wv3Titulo 6s linear infinite; filter:drop-shadow(0 0 18px rgba(139,92,246,.45)); }
+@keyframes wv3Titulo{ to{ background-position:-220% 0; } }
+.wv3-sub b{ color:var(--wg-hi); }
+
+/* tarjetas: vidrio morado + borde con luz que gira */
+.wv3-core, .wv3-group{
+  background:linear-gradient(180deg, rgba(36,20,64,.62), rgba(12,8,20,.82)) !important;
+  border:1px solid transparent !important; isolation:isolate;
+  box-shadow:0 30px 60px -30px rgba(0,0,0,.95), 0 0 40px -18px rgba(139,92,246,.55), inset 0 1px 0 rgba(255,255,255,.06) !important;
+}
+@property --wv3a{ syntax:'<angle>'; inherits:false; initial-value:0deg; }
+.wv3-core::after, .wv3-group::after{
+  content:''; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none; z-index:-1;
+  background:conic-gradient(from var(--wv3a), rgba(139,92,246,.15), var(--wp) 12%, var(--wg) 20%, rgba(139,92,246,.15) 32%, rgba(139,92,246,.15) 62%, var(--wg) 72%, var(--wp) 80%, rgba(139,92,246,.15));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude;
+  animation:wv3Giro 7s linear infinite;
+}
+.wv3-group{ position:relative; }
+@keyframes wv3Giro{ to{ --wv3a:360deg; } }
+.wv3-core::before{ background:radial-gradient(closest-side, rgba(139,92,246,.35), transparent) !important; animation:wv3Pulso 4s ease-in-out infinite; }
+@keyframes wv3Pulso{ 0%,100%{ opacity:.6; transform:scale(1); } 50%{ opacity:1; transform:scale(1.08); } }
+.wv3 .win-aura-wrap::before{ content:''; position:absolute; inset:18%; border-radius:50%; background:radial-gradient(circle, rgba(139,92,246,.45), transparent 70%); filter:blur(18px); animation:wv3Pulso 3s ease-in-out infinite; }
+.wv3 .win-brand{ color:var(--wg-hi) !important; text-shadow:0 0 18px rgba(139,92,246,.9), 0 0 6px rgba(242,201,76,.6) !important; }
+.wv3-gt{ color:var(--wp-hi) !important; text-shadow:0 0 12px rgba(139,92,246,.7); }
+.wv3-gt::after{ background:linear-gradient(90deg, rgba(196,161,255,.6), rgba(242,201,76,.3), transparent) !important; }
+
+/* botones de encender y enviar */
+.wv3 .win-power-btn:not(:disabled), .wv3-chat .btn{
+  background:linear-gradient(135deg, var(--wp) 0%, #7C3AED 45%, var(--wg) 130%) !important; color:#fff !important; border:0 !important;
+  box-shadow:0 10px 26px -10px rgba(139,92,246,.9), inset 0 1px 0 rgba(255,255,255,.35) !important; }
+.wv3 .win-power-btn:disabled{ background:rgba(255,255,255,.03) !important; border:1px solid rgba(167,139,250,.18) !important; color:rgba(255,255,255,.3) !important; }
+.wv3-chat textarea{ border-color:rgba(167,139,250,.3) !important; background:rgba(10,6,18,.6) !important; }
+.wv3-chat textarea:focus{ border-color:var(--wp-hi) !important; box-shadow:0 0 0 3px rgba(139,92,246,.25), 0 0 24px -6px rgba(139,92,246,.8) !important; }
+.wv3 .win-corner-icons.wv3-tools{ background:linear-gradient(180deg, rgba(40,22,70,.7), rgba(14,8,24,.8)) !important; border-color:rgba(167,139,250,.3) !important; box-shadow:0 0 30px -12px rgba(139,92,246,.7) !important; }
+
+/* tiles: 3D + reflejo + destello que las recorre */
+.wv3-tiles{ perspective:900px; }
+.wv3-tile{
+  --rx:0deg; --ry:0deg; --mx:50%; --my:50%;
+  transform:rotateX(var(--rx)) rotateY(var(--ry)) translateZ(0); transform-style:preserve-3d; overflow:hidden;
+  background:linear-gradient(160deg, rgba(139,92,246,.16), rgba(20,12,34,.55) 60%) !important; border:1px solid rgba(167,139,250,.22) !important;
+  transition:transform .12s ease-out, border-color .2s, box-shadow .2s !important;
+  animation:wv3Entra .7s cubic-bezier(.2,.9,.25,1.2) both; animation-delay:calc(var(--i, 0) * 70ms + 150ms);
+}
+@keyframes wv3Entra{
+  0%{ opacity:0; transform:translateY(26px) scale(.92); filter:blur(6px) brightness(2.2); }
+  60%{ opacity:1; filter:blur(0) brightness(1.5); }
+  100%{ opacity:1; transform:none; filter:none; }
+}
+.wv3-tile::before{ content:''; position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .2s;
+  background:radial-gradient(260px circle at var(--mx) var(--my), rgba(255,233,168,.22), rgba(139,92,246,.18) 35%, transparent 60%); }
+.wv3-tile::after{ content:''; position:absolute; top:0; bottom:0; left:-60%; width:45%; pointer-events:none;
+  background:linear-gradient(105deg, transparent, rgba(255,240,200,.16), rgba(196,161,255,.18), transparent); transform:skewX(-18deg);
+  animation:wv3Brillo 6.5s ease-in-out infinite; animation-delay:calc(var(--i, 0) * 450ms + 1.2s); }
+@keyframes wv3Brillo{ 0%,70%{ left:-60%; } 100%{ left:130%; } }
+.wv3-tile:hover{ transform:rotateX(var(--rx)) rotateY(var(--ry)) translateY(-3px) scale(1.02) !important; border-color:rgba(242,201,76,.65) !important;
+  box-shadow:0 22px 40px -18px rgba(139,92,246,.85), 0 0 0 1px rgba(242,201,76,.25), 0 0 28px -6px rgba(242,201,76,.45) !important; }
+.wv3-tile:hover::before{ opacity:1; }
+.wv3-tile:active{ transform:scale(.97) !important; }
+.wv3-ic{ background:linear-gradient(140deg, var(--wg-hi), var(--wg) 40%, var(--wp) 100%) !important; transform:translateZ(30px);
+  box-shadow:0 10px 22px -8px rgba(139,92,246,.9), 0 0 14px -4px rgba(242,201,76,.7), inset 0 1px 0 rgba(255,255,255,.55) !important; }
+.wv3-tile span, .wv3-tile small{ transform:translateZ(18px); }
+.wv3-tile span{ color:#FFF7E6 !important; }
+.wv3-tile small{ color:#B7A8D6 !important; }
+.wv3-core{ animation:wv3Entra .8s cubic-bezier(.2,.9,.25,1.2) both; }
+.wv3-top{ animation:wv3Entra .6s ease-out both; }
+.wv3-group{ animation:wv3Entra .7s ease-out both; }
+.wv3-group:nth-child(2){ animation-delay:.1s; } .wv3-group:nth-child(3){ animation-delay:.2s; }
+
+@media (prefers-reduced-motion: reduce){
+  .wv3 *, .wv3 *::before, .wv3 *::after{ animation:none !important; }
+}
+@media (max-width:860px){ .wv3-tile{ transform:none; } }
+/* la entrada nunca se congela (si la pestaña estaba en segundo plano, todo quedaba invisible) */
+body.win-paused .wv3 .wv3-tile, body.win-paused .wv3 .wv3-core, body.win-paused .wv3 .wv3-top, body.win-paused .wv3 .wv3-group{ animation-play-state:running !important; }
+/* MORADO-FIN */
