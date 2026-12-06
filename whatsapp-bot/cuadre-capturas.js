@@ -1,0 +1,188 @@
+// Cuadre por CAPTURAS (6-dic-2026): Yandry le manda al bot (su chat privado con el bot) la captura de una transacción
+// (chat con el cliente, comprobante, pantalla de Más Parley...). La IA lee qué operación es y el monto, y el bot registra
+// SOLO las dos partes en el Cuadre (hoja "CuadreMovimientos"):
+//   Recarga a cliente   -> entra al banco,            sale de la Caja Más Parley
+//   Retiro de cliente   -> entra a la Caja Más Parley, sale del banco
+//   Me recargo          -> sale de la Caja Más Parley, entra a la Cuenta Jugador Más Parley
+//   Me retiro           -> sale de la Cuenta Jugador,  entra al banco
+//   Pago stake / VIP    -> entra al banco
+// Nunca se registra dos veces: misma imagen (huella), mismo número de comprobante, o un stake/VIP que ya se acreditó
+// con el botón de "¿A qué cuenta llegó?". Si escribes un texto con la foto (ej. "retiro 50 pichincha"), la IA lo usa.
+// Cada registro trae botones para cambiar la operación, el banco o deshacerlo.
+
+let H = null;
+const HOJA = 'CuadreMovimientos';
+const BANCOS = [['pichincha', 'Banco Pichincha'], ['guayaquil', 'Banco Guayaquil'], ['pacifico', 'Banco Pacífico'], ['produbanco', 'ProduBanco']];
+const CAJAS = { masparley: 'Caja Más Parley', ecuabet: 'Caja Ecuabet', onexbet: 'Caja OneXBet' };
+const JUGADOR = ['jugadormasparley', 'Cuenta Jugador Más Parley'];
+const OPS = {
+  rc: 'Recarga a cliente', rt: 'Retiro de cliente', mr: 'Me recargo', mt: 'Me retiro', pg: 'Pago stake / VIP'
+};
+const nombreCuenta = (id) => (BANCOS.find((b) => b[0] === id) || [])[1] || CAJAS[id] || (id === JUGADOR[0] ? JUGADOR[1] : id);
+const pendientes = new Map(); // id corto -> { sha, monto, banco, casa, op, ref, fecha, cliente, hecho, ts }
+const MODELOS = () => [process.env.COMPROBANTE_MODELO, 'claude-haiku-5-5', 'claude-sonnet-5'].filter(Boolean).filter((m, i, a) => a.indexOf(m) === i);
+
+// Partes del cuadre de cada operación: [cuenta, 'in'|'out']
+function partes(p) {
+  const casa = p.casa || 'masparley';
+  switch (p.op) {
+    case 'rc': return [[p.banco, 'in'], [casa, 'out']];
+    case 'rt': return [[casa, 'in'], [p.banco, 'out']];
+    case 'mr': return [['masparley', 'out'], [JUGADOR[0], 'in']];
+    case 'mt': return [[JUGADOR[0], 'out'], [p.banco, 'in']];
+    case 'pg': return [[p.banco, 'in']];
+    default: return [];
+  }
+}
+const necesitaBanco = (op) => op !== 'mr';
+
+async function leerConIA(buf, texto) {
+  const key = String(process.env.ANTHROPIC_API_KEY || '').trim();
+  if (!key) return { error: 'falta ANTHROPIC_API_KEY en Railway' };
+  const hoy = H.hoyEC();
+  const sistema = `Lees capturas de transacciones de PAYWIN, una agencia de recargas y retiros de Ecuador (operador de la casa Más Parley; también Ecuabet y OneXBet). El dueño te manda la captura de un chat con un cliente, un comprobante bancario o una pantalla de la casa, y tú dices qué operación fue.
+Operaciones:
+- "rc" RECARGA A CLIENTE: el cliente le transfiere/deposita al dueño para que le cargue saldo en su cuenta de la casa (ej. comprobante que manda el cliente, "recárgame", "recarga realizada", recibo de recarga).
+- "rt" RETIRO DE CLIENTE: el cliente retira saldo de la casa y el dueño le transfiere el dinero a su banco (ej. "retiro", "nota de retiro", el dueño mandando una transferencia al cliente).
+- "mr" ME RECARGO: el dueño carga saldo a su PROPIA cuenta de jugador de Más Parley.
+- "mt" ME RETIRO: el dueño retira de su propia cuenta de jugador hacia su banco.
+- "pg" PAGO DE STAKE o MEMBRESÍA VIP: un cliente paga $20 de stake de pago o $50 de membresía VIP.
+- "no" si no es una transacción.
+Bancos posibles (id): pichincha, guayaquil, pacifico, produbanco. Es el banco DEL DUEÑO donde entra o sale el dinero (en una recarga, el banco destino de la transferencia del cliente; en un retiro, el banco desde el que el dueño paga). Si no se ve, null.
+Casa (id): masparley, ecuabet, onexbet. Si no se ve, "masparley".
+Hoy es ${hoy}. Responde SOLO un JSON: {"op":"rc|rt|mr|mt|pg|no","monto":numero|null,"banco":"id"|null,"casa":"id","referencia":"texto"|null,"fecha":"AAAA-MM-DD"|null,"cliente":"nombre"|null,"seguro":true|false}
+- monto: el valor de la operación tal cual se ve (no inventes). referencia: número de comprobante/transacción tal cual. seguro: false si dudas de la operación.${texto ? `\nEl dueño escribió junto a la captura: "${String(texto).slice(0, 200)}" — si dice la operación, el monto o el banco, eso MANDA sobre lo que veas.` : ''}`;
+  let err = 'no respondió';
+  for (const modelo of MODELOS()) {
+    try {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: modelo, max_tokens: 300, system: sistema, messages: [{ role: 'user', content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: buf.toString('base64') } },
+          { type: 'text', text: 'Lee esta transacción.' }] }] }),
+        signal: AbortSignal.timeout(30000)
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { err = `error ${r.status}`; continue; }
+      const txt = ((j.content || []).find((c) => c.type === 'text') || {}).text || '';
+      const m = /\{[\s\S]*\}/.exec(txt);
+      if (!m) { err = 'respuesta sin datos'; continue; }
+      const o = JSON.parse(m[0]);
+      return {
+        op: ['rc', 'rt', 'mr', 'mt', 'pg', 'no'].includes(o.op) ? o.op : null,
+        monto: Number(o.monto) > 0 ? Math.round(Number(o.monto) * 100) / 100 : null,
+        banco: BANCOS.some((b) => b[0] === o.banco) ? o.banco : null,
+        casa: CAJAS[o.casa] ? o.casa : 'masparley',
+        referencia: o.referencia ? String(o.referencia).replace(/\s+/g, '').slice(0, 40) : '',
+        fecha: /^\d{4}-\d{2}-\d{2}$/.test(String(o.fecha || '')) ? o.fecha : '',
+        cliente: o.cliente ? String(o.cliente).slice(0, 60) : '',
+        seguro: o.seguro !== false
+      };
+    } catch (e) { err = e.message.slice(0, 80); }
+  }
+  return { error: err };
+}
+
+async function bajarFoto(m) {
+  const fileId = m.photo ? m.photo[m.photo.length - 1].file_id : m.document.file_id;
+  const f = await H.tg('getFile', { file_id: fileId });
+  const r = await fetch(`https://api.telegram.org/file/bot${H.TG_TOKEN()}/${f.file_path}`);
+  if (!r.ok) throw new Error('No pude bajar la foto de Telegram');
+  return Buffer.from(await r.arrayBuffer());
+}
+
+const resumen = (p) => partes(p).map(([c, t]) => `${t === 'in' ? '➕ Entra a' : '➖ Sale de'} ${nombreCuenta(c)}: $${p.monto.toFixed(2)}`).join('\n');
+
+function teclado(id, p) {
+  const fila1 = Object.keys(OPS).filter((k) => k !== p.op).map((k) => ({ text: OPS[k], callback_data: `cc:${id}:o${k}` }));
+  const filas = [fila1.slice(0, 2), fila1.slice(2)];
+  if (necesitaBanco(p.op)) filas.push(BANCOS.filter((b) => b[0] !== p.banco).map((b) => ({ text: '🏦 ' + b[1].replace('Banco ', ''), callback_data: `cc:${id}:b${b[0]}` })));
+  filas.push([{ text: '↩️ Deshacer', callback_data: `cc:${id}:x` }]);
+  return { inline_keyboard: filas.filter((f) => f.length) };
+}
+
+// Escribe (o reescribe) las filas de esta captura en el cuadre. Devuelve false si el número de comprobante ya estaba.
+async function registrar(id, p) {
+  const marca = 'cap:' + p.sha;
+  const ahora = new Date().toISOString();
+  let repetida = false;
+  await H.cambiarHoja(HOJA, (filas) => {
+    const otras = filas.filter((f) => String(f.transferId) !== 'cap' + id);
+    if (p.ref && otras.some((f) => String(f.comprobanteNumero || '').toLowerCase() === p.ref.toLowerCase())) { repetida = true; return filas; }
+    const nota = `${OPS[p.op]}${p.cliente ? ' — ' + p.cliente : ''} (captura)`;
+    const nuevas = partes(p).map(([cuenta, tipo]) => ({ id: H.nuevoId(), date: p.fecha || H.hoyEC(), accountId: cuenta, type: tipo, amount: p.monto, note: nota, transferId: 'cap' + id, comprobanteNumero: p.ref || '', receiptImage: '', createdAt: ahora, createdBy: marca }));
+    return [...otras, ...nuevas];
+  });
+  if (!repetida) p.hecho = true;
+  return !repetida;
+}
+
+async function procesarFoto(m) {
+  const chat = m.chat.id;
+  const decir = (text, extra) => H.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text, reply_to_message_id: m.message_id, ...(extra || {}) }).catch((e) => console.error('Cuadre captura:', e.message));
+  let buf, sha;
+  try {
+    buf = await bajarFoto(m);
+    sha = require('crypto').createHash('sha256').update(buf).digest('hex').slice(0, 24);
+  } catch (e) { return decir('⚠️ No pude abrir esa imagen: ' + H.esc(e.message)); }
+  const cuadre = await H.leerHoja(HOJA).catch(() => []);
+  if (cuadre.some((f) => String(f.createdBy) === 'cap:' + sha)) return decir('✅ Esta captura ya estaba registrada en el cuadre. No la sumé otra vez.');
+  const ia = await leerConIA(buf, m.caption || '');
+  if (ia.error) return decir(`⚠️ La IA no pudo leer la captura (${H.esc(ia.error)}). Regístrala en el panel → Cuadre.`);
+  if (ia.op === 'no') return decir('🤔 Eso no parece una transacción. Si lo es, mándala otra vez con un texto, ej: <i>recarga 20 pichincha</i>.');
+  if (!ia.monto) return decir('🤔 No pude leer el monto. Mándala otra vez con el monto escrito, ej: <i>recarga 20 pichincha</i>.');
+  // ¿Ya está en el cuadre por su número de comprobante?
+  const ref = (ia.referencia || '').toLowerCase();
+  if (ref.length >= 5 && cuadre.some((f) => String(f.comprobanteNumero || '').toLowerCase() === ref)) return decir(`✅ El comprobante ${H.esc(ia.referencia)} ya estaba en el cuadre. No lo sumé otra vez.`);
+  // ¿Es el pago de un stake/VIP que entró por el registro y ya se acreditó con el botón?
+  const huellasPago = await H.leerHoja('Comprobantes').catch(() => []);
+  const pago = ref.length >= 5 ? huellasPago.find((f) => String(f.ref || '').toLowerCase() === ref && (f.tipo === 'stake' || f.tipo === 'vip')) : null;
+  if (pago) {
+    const marca = 'auto:' + (pago.tipo === 'vip' ? 'vp' : 'st') + pago.registroId;
+    if (cuadre.some((f) => String(f.createdBy) === marca)) return decir(`✅ Es el pago de ${pago.tipo === 'vip' ? 'VIP' : 'stake'} de ${H.esc(pago.nombre || 'un cliente')} y ya estaba acreditado. No lo sumé otra vez.`);
+    ia.op = 'pg';
+  }
+  const id = require('crypto').randomBytes(5).toString('hex');
+  const p = { sha, monto: ia.monto, banco: ia.banco, casa: ia.casa, op: ia.op || 'rc', ref: ia.referencia || '', fecha: ia.fecha && ia.fecha <= H.hoyEC() ? ia.fecha : '', cliente: ia.cliente, hecho: false, ts: Date.now() };
+  pendientes.set(id, p);
+  for (const [k, v] of pendientes) if (Date.now() - v.ts > 3 * 86400000) pendientes.delete(k);
+  if (necesitaBanco(p.op) && !p.banco) {
+    return decir(`💰 <b>${OPS[p.op]}</b> — $${p.monto.toFixed(2)}${p.cliente ? '\n👤 ' + H.esc(p.cliente) : ''}\n¿En qué banco fue?`, { reply_markup: { inline_keyboard: [BANCOS.slice(0, 2), BANCOS.slice(2)].map((f) => f.map((b) => ({ text: b[1], callback_data: `cc:${id}:b${b[0]}` }))).concat([[{ text: '↩️ No registrar', callback_data: `cc:${id}:x` }]]) } });
+  }
+  if (!(await registrar(id, p))) return decir('✅ Ese comprobante ya estaba en el cuadre. No lo sumé otra vez.');
+  return decir(`🧾 <b>${OPS[p.op]}</b> — $${p.monto.toFixed(2)}${p.cliente ? ' · ' + H.esc(p.cliente) : ''}\n${resumen(p)}${ia.seguro ? '' : '\n⚠️ No estoy 100% seguro de la operación: revísala.'}\n<i>Si algo no es así, toca abajo.</i>`, { reply_markup: teclado(id, p) });
+}
+
+let cola = Promise.resolve();
+function montar(stakes) {
+  H = stakes;
+  H.hooks.push(async (u) => {
+    const m = u.message;
+    if (!m || !m.chat || String(m.chat.id) !== H.TG_ADMIN()) return;
+    const esImagen = (m.photo && m.photo.length) || (m.document && /^image\//.test(String(m.document.mime_type || '')));
+    if (!esImagen || /^\//.test(String(m.caption || ''))) return;
+    cola = cola.then(() => procesarFoto(m)).catch((e) => console.error('Cuadre captura:', e.message)); // de una en una, sin frenar al bot
+  });
+  H.manejadores.cc = async (cq, [id, accion]) => {
+    const p = pendientes.get(id);
+    const editar = (text, markup) => cq.message && H.tg('editMessageText', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: 'HTML', text, reply_markup: markup || { inline_keyboard: [] } }).catch(() => {});
+    if (!p) { await H.tg('answerCallbackQuery', { callback_query_id: cq.id, text: 'Se reinició el bot: manda la captura otra vez o corrígelo en el panel.', show_alert: true }).catch(() => {}); return; }
+    if (accion === 'x') {
+      if (p.hecho) await H.cambiarHoja(HOJA, (filas) => filas.filter((f) => String(f.transferId) !== 'cap' + id));
+      pendientes.delete(id);
+      await H.tg('answerCallbackQuery', { callback_query_id: cq.id, text: 'Quitado del cuadre' }).catch(() => {});
+      return editar(`↩️ <s>${OPS[p.op]} — $${p.monto.toFixed(2)}</s>\nNo quedó en el cuadre.`);
+    }
+    if (accion[0] === 'o' && OPS[accion.slice(1)]) p.op = accion.slice(1);
+    if (accion[0] === 'b' && BANCOS.some((b) => b[0] === accion.slice(1))) p.banco = accion.slice(1);
+    if (necesitaBanco(p.op) && !p.banco) {
+      await H.tg('answerCallbackQuery', { callback_query_id: cq.id, text: 'Elige el banco' }).catch(() => {});
+      return editar(`💰 <b>${OPS[p.op]}</b> — $${p.monto.toFixed(2)}\n¿En qué banco fue?`, { inline_keyboard: [BANCOS.map((b) => ({ text: b[1].replace('Banco ', ''), callback_data: `cc:${id}:b${b[0]}` })), [{ text: '↩️ No registrar', callback_data: `cc:${id}:x` }]] });
+    }
+    const ok = await registrar(id, p);
+    await H.tg('answerCallbackQuery', { callback_query_id: cq.id, text: ok ? '✅ Cuadre actualizado' : 'Ese comprobante ya estaba' }).catch(() => {});
+    if (ok) await editar(`🧾 <b>${OPS[p.op]}</b> — $${p.monto.toFixed(2)}${p.cliente ? ' · ' + H.esc(p.cliente) : ''}\n${resumen(p)}\n<i>Si algo no es así, toca abajo.</i>`, teclado(id, p));
+  };
+}
+
+module.exports = { montar, partes };

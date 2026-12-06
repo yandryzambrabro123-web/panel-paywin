@@ -43,9 +43,12 @@ function montar(stakes) {
     let ya = false;
     const texto = (cq.message && cq.message.text) || '';
     const etiqueta = texto.split(' — ')[0].replace(/^💰\s*/, '').trim() || 'Pago aprobado';
+    // si ya lo registraste mandando la captura al bot (mismo número de comprobante), no se suma otra vez
+    const compr = (await H.leerHoja('Comprobantes').catch(() => [])).find((f) => String(f.registroId) === clave.slice(2) && String(f.ref || '').length >= 5);
+    const refPago = compr ? String(compr.ref).toLowerCase() : '';
     await H.cambiarHoja(HOJA, (filas) => {
-      if (filas.some((m) => String(m.createdBy) === marca)) { ya = true; return filas; }
-      return [...filas, { id: H.nuevoId(), date: H.hoyEC(), accountId: cuenta[0], type: 'in', amount: monto, note: etiqueta, transferId: '', comprobanteNumero: '', receiptImage: '', createdAt: new Date().toISOString(), createdBy: marca }];
+      if (filas.some((m) => String(m.createdBy) === marca || (refPago && String(m.comprobanteNumero || '').toLowerCase() === refPago))) { ya = true; return filas; }
+      return [...filas, { id: H.nuevoId(), date: H.hoyEC(), accountId: cuenta[0], type: 'in', amount: monto, note: etiqueta, transferId: '', comprobanteNumero: refPago, receiptImage: '', createdAt: new Date().toISOString(), createdBy: marca }];
     });
     await resp(ya ? '⚠️ Ya estaba acreditado' : `✅ Acreditado en ${cuenta[1]}`);
   };
