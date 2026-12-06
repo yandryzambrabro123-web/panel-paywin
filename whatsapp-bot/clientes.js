@@ -120,8 +120,8 @@ async function difundir({ texto, imagen, destinos, titulo }) {
   const total = destinos.length;
   const sinCuenta = !(cuenta && cuenta.estado().conectada) && fallidos.length;
   const t = `📣 <b>Difusión masiva${titulo ? ' — ' + H.esc(titulo) : ''}</b>\n✅ Llegó a ${porBot + porCuenta} de ${total}` +
-    (porBot ? `\n🤖 ${porBot} por el bot` : '') + (porCuenta ? `\n👤 ${porCuenta} por la cuenta PAYWIN` : '') + (botNo ? `\n🚫 A ${botNo} el bot no les puede escribir (nunca le escribieron o lo bloquearon): usa 📲 Manual` : '') +
-    (notg.length ? `\n📵 ${notg.length} no tienen Telegram con ese número (o no dejan que los encuentren)` : '') +
+    (porBot ? `\n🤖 ${porBot} por el bot` : '') + (porCuenta ? `\n👤 ${porCuenta} por la cuenta PAYWIN` : '') + (botNo && !(cuenta && cuenta.estado().conectada) ? `\n🚫 A ${botNo} el bot no les puede escribir (nunca le escribieron o lo bloquearon): usa 📲 Manual` : '') +
+    (notg.length ? `\n📵 ${notg.length} no tienen Telegram con ese número (o no dejan que los encuentren): mándales por WhatsApp con 📲 Manual en la difusión` : '') +
     (sinNumero.length ? `\n☎️ ${sinNumero.length} no tienen número guardado` : '') +
     (fallidos.length ? `\n⚠️ ${fallidos.length} no se mandaron${sinCuenta ? ': la cuenta de Telegram PAYWIN no está conectada (panel → Clientes)' : ''}` : '') +
     (frenada ? `\n🛑 ${H.esc(frenada)}` : '');
