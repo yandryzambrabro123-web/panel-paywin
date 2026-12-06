@@ -2569,6 +2569,7 @@ function renderStakeSales(){
         <button class="btn secondary" id="refreshStakeSalesBtn" title="Actualizar ventas y registros" aria-label="Actualizar" style="width:42px; padding:0; height:42px; display:inline-flex; align-items:center; justify-content:center;"><svg id="refreshStakeIco" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
         ${readOnly ? '' : `<button class="btn secondary" id="vaciarGrupoBtn" style="color:#ff7a7a;">Vaciar grupo</button>
         <button class="btn secondary" id="abrirStakeHoyBtn" title="Abre la sección de venta de hoy y conecta el link de registro">📂 Abrir stake de hoy</button>
+        <button class="btn secondary" id="difusionStakesBtn">Difusión de stakes</button>
         <button class="btn secondary" id="exportStakeSalesBtn">Exportar CSV</button>
         <button class="btn secondary" id="addSectionBtn">+ Nueva sección</button>
         ${cur ? '<button class="btn" id="addStakeSaleBtn">+ Registrar comprador</button>' : ''}`}
@@ -2594,6 +2595,8 @@ function renderStakeSales(){
   if(vgb) vgb.onclick = function(){ vaciarGrupoTg('stake', this); };
   const ash = document.getElementById('abrirStakeHoyBtn');
   if(ash) ash.onclick = function(){ winAbrirStakeHoy(this); };
+  const dsb = document.getElementById('difusionStakesBtn');
+  if(dsb) dsb.onclick = openWinDifusionModal;
   document.getElementById('refreshStakeSalesBtn').onclick = refreshStakeSales;
   const regBtn = document.getElementById('copyRegLinkBtn');
   if(regBtn) regBtn.onclick = async ()=>{
@@ -11129,7 +11132,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, apuesta gratis con codigo';
+const PANEL_VERSION = '6 dic, difusion de stakes';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
