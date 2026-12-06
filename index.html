@@ -10655,12 +10655,15 @@ async function openAgReporte(agId){
    Se vuelve a cerrar solo: al salir a otra sección, al cerrar la pestaña o tras 10 min sin tocar nada. */
 const PRIVADAS = ['clientes', 'agencias'];
 const PRIV_MIN = 10;
-function privadoAbierto(){ return Number(sessionStorage.getItem('privHasta') || 0) > Date.now(); }
-function privadoRenovar(){ if(privadoAbierto()) sessionStorage.setItem('privHasta', String(Date.now() + PRIV_MIN * 60000)); }
-function privadoCerrar(){ sessionStorage.removeItem('privHasta'); if(PRIVADAS.includes(state.view)){ closeModal(); render(); } }
+// cada sección se abre por separado (mismo código de Google Authenticator para las dos)
+const privClave = (v)=>'privHasta_' + (v || state.view);
+function privadoAbierto(){ return Number(sessionStorage.getItem(privClave()) || 0) > Date.now(); }
+function privadoRenovar(){ if(privadoAbierto()) sessionStorage.setItem(privClave(), String(Date.now() + PRIV_MIN * 60000)); }
+function privadoCerrar(){ PRIVADAS.forEach(v=>sessionStorage.removeItem(privClave(v))); if(PRIVADAS.includes(state.view)){ closeModal(); render(); } }
 ['click', 'keydown', 'touchstart'].forEach(ev=>document.addEventListener(ev, ()=>{ if(PRIVADAS.includes(state.view)) privadoRenovar(); }, { passive:true }));
 setInterval(()=>{
-  if(!PRIVADAS.includes(state.view)){ sessionStorage.removeItem('privHasta'); return; } // salió de Clientes/Agencias: se cierra
+  PRIVADAS.filter(v=>v !== state.view).forEach(v=>sessionStorage.removeItem(privClave(v))); // la sección de la que salió se cierra
+  if(!PRIVADAS.includes(state.view)) return;
   if(!privadoAbierto() && !document.getElementById('privCod')) privadoCerrar();
 }, 5000);
 function renderCandado(){
@@ -10683,7 +10686,7 @@ function renderCandado(){
       const r = await fetch('/api/win-enviar', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ modo:'totp_verificar', codigo }) });
       const j = await r.json().catch(()=>({}));
       if(!r.ok) throw new Error(j.error || 'No se pudo revisar el código.');
-      sessionStorage.setItem('privHasta', String(Date.now() + PRIV_MIN * 60000));
+      sessionStorage.setItem(privClave(), String(Date.now() + PRIV_MIN * 60000));
       render();
     }catch(e){ document.getElementById('privErr').textContent = e.message; inp.value = ''; inp.focus(); btn.disabled = false; btn.textContent = 'Abrir'; }
   };
@@ -10695,6 +10698,7 @@ function renderCandado(){
 /* ---------- ROUTER ---------- */
 function render(){
   if(!state.loaded) return;
+  PRIVADAS.filter(v=>v !== state.view).forEach(v=>sessionStorage.removeItem(privClave(v))); // al cambiar de sección, la otra se cierra al instante
   if(state.view !== 'factory'){ const fl = document.getElementById('payFlotante'); if(fl) fl.style.display = 'none'; }
   document.getElementById('syncStatus').style.display = state.syncError ? 'block' : 'none';
   updateNavBadges();
@@ -10787,7 +10791,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, candado';
+const PANEL_VERSION = '6 dic, candado x seccion';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
