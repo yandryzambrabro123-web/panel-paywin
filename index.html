@@ -1108,7 +1108,7 @@ function panelCerrarSesion(){
         const metodo = String((init && init.method) || 'GET').toUpperCase();
         if(metodo === 'GET'){
           esLectura = !/[?&]action=login/.test(input);
-          if(pase && esLectura) input = input + (input.indexOf('?') >= 0 ? '&' : '?') + 't=' + encodeURIComponent(pase);
+          if(esLectura){ input = input.replace(/([?&])t=[^&]*&?/g, '$1').replace(/[?&]$/, ''); if(pase) input = input + (input.indexOf('?') >= 0 ? '&' : '?') + 't=' + encodeURIComponent(pase); } // quita cualquier otro t= (ej. t=Date.now()): el Sheet leía ese y no el pase
         }else if(pase && init && typeof init.body === 'string'){
           const b = JSON.parse(init.body);
           if(b && typeof b === 'object' && !Array.isArray(b) && b.action !== 'login'){
