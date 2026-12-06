@@ -99,8 +99,7 @@ function escucharRespuestas(c) {
         nombre = s ? `${s.firstName || ''} ${s.lastName || ''}`.trim() : '';
         return [...filas, { id: H.nuevoId(), nombre, telefono: tel ? '0' + tel.replace(/\D/g, '').slice(3) : '', cedula: '', ciudad: '', telegramId: '', telegramUser: (s && s.username) || '', tgUserId: uid, tgEstado: 'cuenta', respondio: ahora, montoMax: 0, ultimaRecarga: '', notas: 'Le escribió a la cuenta de Telegram PAYWIN', origen: 'telegram', createdAt: ahora, updatedAt: ahora }];
       });
-      const texto = String(m.message || (m.media ? '[foto/archivo]' : '')).slice(0, 300);
-      await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), parse_mode: 'HTML', text: `💬 <b>${nuevo ? 'Nuevo cliente' : 'Cliente'} respondió a la cuenta PAYWIN</b>\n${H.esc(nombre || 'Sin nombre')}${tel ? ' · ' + H.esc(tel) : ''}\n«${H.esc(texto)}»\n\nYa quedó marcado en el panel → Clientes. Contéstale desde la app de Telegram de esa cuenta.` }).catch(() => {});
+      // dic-2026: sin aviso por el bot (la respuesta te llega en la app de esa cuenta y queda marcada en el panel)
     } catch (e) { console.error('Respuesta cuenta TG:', e.message); }
   }, new NewMessage({ incoming: true }));
 }
@@ -213,7 +212,6 @@ function montar(app, helpers, { requireApiKey }) {
       await guardarSesion(cred);
       client = c; pendiente = null; frenada = ''; yo = await quienSoy(c);
       escucharRespuestas(c);
-      await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: `🔐 Se conectó la cuenta de Telegram PAYWIN al panel: ${yo.nombre} ${yo.telefono}` }).catch(() => {});
       res.json({ ok: true, ...estado() });
     } catch (e) {
       const m = String(e.errorMessage || e.message);

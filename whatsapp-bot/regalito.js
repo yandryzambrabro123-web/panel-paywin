@@ -169,7 +169,6 @@ async function liberarColaStake(sec) {
     if (f.estado !== 'cola') return f;
     n++; return { ...f, estado: 'aprobado', sectionId: sec.id, resueltoAt: new Date().toISOString() };
   }));
-  if (n) await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: `🎟 Salió ${sec.title}: ${n} cliente(s) que estaban en cola ya pueden ver el link del canal.` }).catch(() => {});
 }
 
 // ---- Regalito: control de 5 y 8 horas ----

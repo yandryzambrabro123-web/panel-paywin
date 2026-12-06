@@ -48,11 +48,11 @@ function montar(stakes, estadoWA, comprobantes, estadoAtencion) {
   // --- 1) Errores que sacuden al programa ---
   process.on('unhandledRejection', (e) => {
     console.error('Promesa sin atender:', e);
-    avisar('error-promesa', `Error inesperado en el bot (sigue funcionando):\n${String((e && e.message) || e).slice(0, 400)}`, { cooldownMin: 30 });
+    // dic-2026: no se avisa por Telegram (el bot sigue funcionando y no necesitas hacer nada)
   });
   process.on('uncaughtException', async (e) => {
     console.error('Error que tumbó el bot:', e);
-    await Promise.race([avisar('error-fatal', `El bot se cayó por un error y se reinicia solo:\n${String((e && e.message) || e).slice(0, 400)}`, { cooldownMin: 0 }), new Promise((r) => setTimeout(r, 4000))]);
+    // dic-2026: no se avisa (Railway lo levanta solo). Si no vuelve, llega el aviso de WhatsApp caído.
     process.exit(1);
   });
 
@@ -62,8 +62,8 @@ function montar(stakes, estadoWA, comprobantes, estadoAtencion) {
       const s = estadoWA();
       if (s.conectado) { resuelto('wa', 'WhatsApp volvió a conectarse.'); resuelto('wa-baja', 'WhatsApp volvió a conectarse.'); return; }
       const desde = s.desde || Date.now();
-      if (Date.now() - desde > 5 * 60000) {
-        avisar('wa', `WhatsApp lleva ${hace(Date.now() - desde)} desconectado.${s.ultimoCierre ? '\nÚltimo cierre: ' + s.ultimoCierre : ''}\nSi sigue así, abre /qr del bot y escanea el código con el número dedicado.`, { cooldownMin: 60 });
+      if (Date.now() - desde > 30 * 60000) { // dic-2026: solo si lleva 30 min caído (los cortes cortos se arreglan solos)
+        avisar('wa', `WhatsApp lleva ${hace(Date.now() - desde)} desconectado.${s.ultimoCierre ? '\nÚltimo cierre: ' + s.ultimoCierre : ''}\nSi sigue así, abre /qr del bot y escanea el código con el número dedicado.`, { cooldownMin: 360 });
       }
     } catch (e) { console.error('Alertas WhatsApp:', e.message); }
   }, 60 * 1000);
@@ -75,7 +75,7 @@ function montar(stakes, estadoWA, comprobantes, estadoAtencion) {
       if (s.conectado) { resuelto('wa-at', 'El WhatsApp de atención volvió a conectarse.'); resuelto('at-baja', 'El WhatsApp de atención volvió a conectarse.'); return; }
       if (!s.vinculado) return; // sin número vinculado todavía (esperando QR): no molestar
       const desde = s.desde || Date.now();
-      if (Date.now() - desde > 5 * 60000) avisar('wa-at', `El WhatsApp de ATENCIÓN lleva ${hace(Date.now() - desde)} desconectado.${s.ultimoCierre ? '\nÚltimo cierre: ' + s.ultimoCierre : ''}\nSi sigue así, abre /qr-atencion del bot y escanea el código.`, { cooldownMin: 60 });
+      if (Date.now() - desde > 30 * 60000) avisar('wa-at', `El WhatsApp de ATENCIÓN lleva ${hace(Date.now() - desde)} desconectado.${s.ultimoCierre ? '\nÚltimo cierre: ' + s.ultimoCierre : ''}\nSi sigue así, abre /qr-atencion del bot y escanea el código.`, { cooldownMin: 360 });
     } catch (e) { console.error('Alertas atención:', e.message); }
   }, 60 * 1000);
 

@@ -87,7 +87,8 @@ function diasRestantes(v, hoy) {
   return Math.ceil((new Date(d.toISOString().slice(0, 10)) - new Date(hoy)) / 86400000);
 }
 async function novedad(tipo, titulo, detalle) {
-  if (tipo !== 'alerta') return; // ya no hay Bandeja en el panel: solo las alertas llegan, por Telegram
+  return; // dic-2026: ya no hay grupo VIP. Nada de avisos del VIP por Telegram (solo lo importante llega).
+  if (tipo !== 'alerta') return;
   try { await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: `⚠️ ${titulo}${detalle ? '\n' + detalle : ''}` }); }
   catch (e) { console.error('No se pudo avisar la alerta VIP:', e.message); }
 }
@@ -732,6 +733,8 @@ function montar(app, stakes, extra) {
   setTimeout(async () => {
     try {
       const o = await probarGuardado();
+      // solo avisa si Google NO guardó algo (si todo salió bien no molesta)
+      if (!o.error && !(o.tiempos || []).some((x, i, arr) => i === arr.length - 1 && x.faltan.length)) return;
       const t = (o.tiempos || []).map((x) => `${x.segundos}s: ${x.filas_vistas}${x.faltan.length ? ' (faltan: ' + x.faltan.join(', ') + ')' : ''}`).join('\n');
       await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: `🔎 Prueba de guardado en Google Sheets\n${o.error ? 'ERROR: ' + o.error : o.conclusion}\n\n${t}` });
     } catch (e) { console.error('Prueba de guardado:', e.message); }

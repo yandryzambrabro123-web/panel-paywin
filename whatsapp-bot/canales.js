@@ -55,7 +55,6 @@ async function aplicarFotos() {
       const j = await r.json().catch(() => ({}));
       if (!j.ok) throw new Error(j.description || r.status);
       await H.cambiarHoja(HOJA_CANALES, (filas) => filas.map((x) => x.clave === f.clave ? { ...x, foto: FOTO_VERSION } : x));
-      await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: `🖼 Le puse la foto de perfil al canal de ${f.clave === 'stake' ? 'stake de pago' : 'regalito'}.` }).catch(() => {});
     } catch (e) {
       console.error('Foto del canal', f.clave + ':', e.message);
       if (!avisadoFoto[f.clave]) {

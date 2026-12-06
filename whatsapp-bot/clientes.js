@@ -147,7 +147,7 @@ function montar(app, helpers, { requireApiKey }) {
       try {
         const r = await conectar(m.from, m.contact);
         await H.tg('sendMessage', { chat_id: m.chat.id, text: '✅ ¡Listo! Ya estás registrado en PAYWIN. Por aquí te llegarán las promociones. 🔥', reply_markup: { remove_keyboard: true } }).catch(() => {});
-        await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), parse_mode: 'HTML', text: `👤 <b>Cliente conectado a Telegram</b>${r.resultado === 'nuevo' ? ' (nuevo)' : ''}\n${H.esc(r.nombre)} · ${H.esc(r.tel)}${r.resultado === 'nuevo' ? '\nPonle su monto en el panel → Clientes.' : ''}` }).catch(() => {});
+        if (r.resultado === 'nuevo') await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), parse_mode: 'HTML', text: `👤 <b>Cliente conectado a Telegram</b>${r.resultado === 'nuevo' ? ' (nuevo)' : ''}\n${H.esc(r.nombre)} · ${H.esc(r.tel)}${r.resultado === 'nuevo' ? '\nPonle su monto en el panel → Clientes.' : ''}` }).catch(() => {});
       } catch (e) {
         console.error('Conectar cliente:', e.message);
         await H.tg('sendMessage', { chat_id: m.chat.id, text: '⚠️ No pude registrarte ahora. Inténtalo otra vez en un rato.', reply_markup: { remove_keyboard: true } }).catch(() => {});

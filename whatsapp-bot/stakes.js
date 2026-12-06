@@ -234,7 +234,6 @@ async function procesarUpdate(u) {
         // Mensaje de bienvenida por privado (Telegram deja escribirle a quien pidió entrar, hasta 5 minutos después)
         try { await tg('sendMessage', { chat_id: jr.user_chat_id || jr.from.id, text: MENSAJE_STAKE(regMatch && regMatch.nombre) }); }
         catch (e) { console.error('No pude mandar la bienvenida del stake:', e.message); }
-        await tg('sendMessage', { chat_id: TG_ADMIN(), text: `✅ Entró al canal @${jr.from.username} (ya estaba aprobado).` }).catch(() => {});
       } else {
         const quien = `${jr.from.first_name || ''} ${jr.from.last_name || ''}`.trim() + (jr.from.username ? ` (@${jr.from.username})` : ' (sin usuario)');
         await tg('sendMessage', {
