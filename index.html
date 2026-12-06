@@ -1265,7 +1265,7 @@ function coerceRow(key, row){
     return { id:String(row.id||''), date:String(row.date||'').slice(0,10), caption:String(row.caption||''), imageUrl:String(row.imageUrl||''), grupos:String(row.grupos||''), status:row.status||'pendiente', publishedAt:String(row.publishedAt||'') };
   }
   if(key === 'agencias'){
-    return { id:String(row.id||''), nombre:String(row.nombre||''), codigo:String(row.codigo||''), propietario:String(row.propietario||''), telefono:String(row.telefono||''), casa:String(row.casa||'Los dos'), notas:String(row.notas||''), createdAt:String(row.createdAt||''), updatedAt:String(row.updatedAt||'') };
+    return { id:String(row.id||''), nombre:String(row.nombre||''), codigo:String(row.codigo||''), propietario:String(row.propietario||''), telefono:String(row.telefono||''), casa:(String(row.casa||'Los dos')==='Casino'?'Ecuazino':String(row.casa||'Los dos')), notas:String(row.notas||''), createdAt:String(row.createdAt||''), updatedAt:String(row.updatedAt||'') };
   }
   if(key === 'agenciaComisiones'){
     // el Sheets puede convertir "2026-11" en fecha: se deja siempre como AAAA-MM
@@ -10139,11 +10139,11 @@ function openClientesDifusion(){
 }
 
 /* ---------- AGENCIAS (operador 1X2 MASPARLEY, dic-2026) ----------
-   Agencias que trabajan con el operador PAYWIN + sus comisiones de cada mes (Más Parley y Casino por
+   Agencias que trabajan con el operador PAYWIN + sus comisiones de cada mes (Más Parley y Ecuazino por
    separado). Comparativo entre agencias y reporte (imagen + texto) para mandarle a cada agencia.
    Hojas: "Agencias" y "AgenciaComisiones" (una fila por agencia y mes; id fijo <agencia>_<mes>, así
    registrar dos veces el mismo mes lo corrige en vez de duplicarlo). */
-const AG_CASAS = ['Más Parley', 'Casino', 'Los dos'];
+const AG_CASAS = ['Más Parley', 'Ecuazino', 'Los dos'];
 const AG_MES_C = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const AG_MES_L = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const agEsc = (s)=>String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -10161,7 +10161,7 @@ function agCambioHTML(p){
   const c = p > 0 ? '#43D9A0' : p < 0 ? '#FF8A8E' : 'var(--muted)';
   return `<span style="color:${c}; font-weight:600; white-space:nowrap;">${p > 0 ? '▲ +' : p < 0 ? '▼ ' : '= '}${p}%</span>`;
 }
-function agUsaParley(a){ return !a || a.casa !== 'Casino'; }
+function agUsaParley(a){ return !a || a.casa !== 'Ecuazino'; }
 function agUsaCasino(a){ return !a || a.casa !== 'Más Parley'; }
 const agInp = 'height:37px; padding:0 10px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--text);';
 
@@ -10240,7 +10240,7 @@ function renderAgComparativo(ags){
     </div>
     <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
       ${kpi('Total del mes (todas)', agMoney(tot), agCambioHTML(totAnt ? agCambio(tot, totAnt) : null) + ' <span style="color:var(--muted);">vs ' + agMesLabel(ant) + '</span>')}
-      ${kpi('Más Parley / Casino', agMoney(tParley), '<span style="color:var(--muted);">Casino: ' + agMoney(tCasino) + '</span>')}
+      ${kpi('Más Parley / Ecuazino', agMoney(tParley), '<span style="color:var(--muted);">Ecuazino: ' + agMoney(tCasino) + '</span>')}
       ${kpi('Agencias con comisión', conCom + ' de ' + ags.length, filas[0] && filas[0].tiene ? '<span style="color:var(--muted);">🏆 ' + agEsc(filas[0].a.nombre) + '</span>' : '')}
     </div>
     <div class="card" style="overflow-x:auto;">
@@ -10327,7 +10327,7 @@ function openAgComisionesMes(){
     <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn" id="agm-guardar">Guardar</button></div>`);
   const pintar = ()=>{
     const mes = document.getElementById('agm-mes').value;
-    document.getElementById('agm-filas').innerHTML = `<table><thead><tr><th>Agencia</th><th>Más Parley</th><th>Casino</th></tr></thead><tbody>${ags.map(a=>{ const c = agDeMes(a.id, mes); return `<tr>
+    document.getElementById('agm-filas').innerHTML = `<table><thead><tr><th>Agencia</th><th>Más Parley</th><th>Ecuazino</th></tr></thead><tbody>${ags.map(a=>{ const c = agDeMes(a.id, mes); return `<tr>
       <td><b>${agEsc(a.nombre)}</b><div style="font-size:11px; color:var(--muted);">${agEsc(a.casa || '')}</div></td>
       <td>${agUsaParley(a) ? `<input type="number" step="0.01" min="0" data-agp="${agEsc(a.id)}" value="${c && c.parley ? c.parley : ''}" placeholder="0.00" style="${agInp} width:110px;">` : '<span style="color:var(--muted);">—</span>'}</td>
       <td>${agUsaCasino(a) ? `<input type="number" step="0.01" min="0" data-agc="${agEsc(a.id)}" value="${c && c.casino ? c.casino : ''}" placeholder="0.00" style="${agInp} width:110px;">` : '<span style="color:var(--muted);">—</span>'}</td>
@@ -10361,10 +10361,10 @@ function openAgHistorial(agId){
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-bottom:12px;">
         <div class="field" style="margin:0;"><label>Mes</label><input type="month" id="agh-mes" value="${agMesMas(agMesActual(), -1)}" style="${agInp}"></div>
         ${agUsaParley(a) ? `<div class="field" style="margin:0;"><label>Más Parley</label><input type="number" step="0.01" min="0" id="agh-p" style="${agInp} width:110px;"></div>` : ''}
-        ${agUsaCasino(a) ? `<div class="field" style="margin:0;"><label>Casino</label><input type="number" step="0.01" min="0" id="agh-c" style="${agInp} width:110px;"></div>` : ''}
+        ${agUsaCasino(a) ? `<div class="field" style="margin:0;"><label>Ecuazino</label><input type="number" step="0.01" min="0" id="agh-c" style="${agInp} width:110px;"></div>` : ''}
         <button class="btn" id="agh-guardar" style="height:37px;">Guardar mes</button>
       </div>
-      <div style="max-height:46vh; overflow:auto;">${cs.length ? `<table><thead><tr><th>Mes</th>${agUsaParley(a) ? '<th>Más Parley</th>' : ''}${agUsaCasino(a) ? '<th>Casino</th>' : ''}<th>Total</th><th>Cambio</th><th></th></tr></thead><tbody>
+      <div style="max-height:46vh; overflow:auto;">${cs.length ? `<table><thead><tr><th>Mes</th>${agUsaParley(a) ? '<th>Más Parley</th>' : ''}${agUsaCasino(a) ? '<th>Ecuazino</th>' : ''}<th>Total</th><th>Cambio</th><th></th></tr></thead><tbody>
         ${cs.map(c=>{ const p = agDeMes(agId, agMesMas(c.mes, -1)); return `<tr><td>${agMesLabel(c.mes, true)}</td>${agUsaParley(a) ? `<td class="mono">${agMoney(c.parley)}</td>` : ''}${agUsaCasino(a) ? `<td class="mono">${agMoney(c.casino)}</td>` : ''}<td class="mono"><b>${agMoney(agTotal(c))}</b></td><td>${agCambioHTML(p ? agCambio(agTotal(c), agTotal(p)) : null)}</td>
           <td style="white-space:nowrap;"><button class="btn secondary small" data-aghe="${c.mes}">Editar</button> <button class="btn secondary small" data-aghd="${agEsc(c.id)}">🗑</button></td></tr>`; }).join('')}
       </tbody></table>` : '<div class="empty">Sin comisiones registradas.</div>'}</div>
@@ -10415,7 +10415,7 @@ function agTextoReporte(a, d, periodo){
   L.push(`🗓️ ${d.periodoTxt}`);
   L.push('');
   d.filas.forEach(c=>{
-    const det = d.conParley && d.conCasino ? ` (Más Parley ${agMoney(c.parley)} · Casino ${agMoney(c.casino)})` : '';
+    const det = d.conParley && d.conCasino ? ` (Más Parley ${agMoney(c.parley)} · Ecuazino ${agMoney(c.casino)})` : '';
     L.push(`• ${agMesLabel(c.mes, true)}: *${agMoney(agTotal(c))}*${det}`);
   });
   L.push('');
@@ -10485,7 +10485,7 @@ async function agImagenReporte(a, d, periodo){
   }
   // tabla
   const dos = d.conParley && d.conCasino;
-  const cols = dos ? [['MES', 110, 'left'], ['MÁS PARLEY', 560, 'right'], ['CASINO', 760, 'right'], ['TOTAL', 970, 'right']] : [['MES', 110, 'left'], ['COMISIÓN', 970, 'right']];
+  const cols = dos ? [['MES', 110, 'left'], ['MÁS PARLEY', 560, 'right'], ['ECUAZINO', 760, 'right'], ['TOTAL', 970, 'right']] : [['MES', 110, 'left'], ['COMISIÓN', 970, 'right']];
   x.font = F(600, 17); x.fillStyle = '#C9B48A';
   cols.forEach(([t, cx, al])=>{ x.textAlign = al; x.fillText(t, cx, yTabla); });
   x.fillStyle = 'rgba(230,192,104,.4)'; x.fillRect(100, yTabla + 16, W - 200, 1.5);
@@ -10651,7 +10651,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '5 dic, agencias';
+const PANEL_VERSION = '6 dic, ecuazino';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
