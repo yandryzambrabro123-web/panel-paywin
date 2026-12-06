@@ -125,6 +125,16 @@ module.exports = async function handler(req, res) {
     }
 
     // Clientes: link para conectar su Telegram y difusión masiva por Telegram (la manda el bot de Railway).
+    // Cuenta de Telegram PAYWIN (cuenta normal para la difusión a los que no tienen el bot)
+    if (['tgcuenta_estado', 'tgcuenta_codigo', 'tgcuenta_entrar', 'tgcuenta_salir'].includes(modo)) {
+      const accion = modo.slice('tgcuenta_'.length);
+      const { modo: _m, ...resto } = body;
+      const botRes = await fetch(`${base}/tgcuenta/${accion}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': botKey }, body: JSON.stringify(resto) });
+      const data = await botRes.json().catch(() => ({}));
+      if (!botRes.ok) { res.status(botRes.status === 400 ? 400 : 502).json({ error: data.error || 'El bot no respondió (¿ya se actualizó en Railway?).' }); return; }
+      res.status(200).json(data);
+      return;
+    }
     if (modo === 'clientes_info') {
       const botRes = await fetch(`${base}/clientes/info`, { headers: { 'x-api-key': botKey } });
       const data = await botRes.json().catch(() => ({}));
@@ -136,7 +146,7 @@ module.exports = async function handler(req, res) {
       const botRes = await fetch(`${base}/clientes/difusion`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': botKey },
-        body: JSON.stringify({ texto: String(body.texto || ''), imagen: body.imagen || null, ids: Array.isArray(body.ids) ? body.ids : [], titulo: String(body.titulo || '') })
+        body: JSON.stringify({ texto: String(body.texto || ''), imagen: body.imagen || null, ids: Array.isArray(body.ids) ? body.ids : [], destinos: Array.isArray(body.destinos) ? body.destinos : undefined, titulo: String(body.titulo || '') })
       });
       const data = await botRes.json().catch(() => ({}));
       if (!botRes.ok) { res.status(502).json({ error: data.error || 'El bot no pudo empezar la difusión.' }); return; }

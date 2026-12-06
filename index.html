@@ -1274,7 +1274,7 @@ function coerceRow(key, row){
     return { id:String(row.id||''), agenciaId:String(row.agenciaId||''), mes: mes.slice(0,7), parley:Number(row.parley)||0, casino:Number(row.casino)||0, notas:String(row.notas||''), updatedAt:String(row.updatedAt||'') };
   }
   if(key === 'clientes'){
-    return { id:String(row.id||''), nombre:String(row.nombre||''), telefono:String(row.telefono||''), cedula:String(row.cedula||''), ciudad:String(row.ciudad||''), telegramId:String(row.telegramId||''), telegramUser:String(row.telegramUser||''), montoMax:Number(row.montoMax)||0, ultimaRecarga:String(row.ultimaRecarga||'').slice(0,10), notas:String(row.notas||''), origen:String(row.origen||'manual'), createdAt:String(row.createdAt||''), updatedAt:String(row.updatedAt||'') };
+    return { id:String(row.id||''), nombre:String(row.nombre||''), telefono:String(row.telefono||''), cedula:String(row.cedula||''), ciudad:String(row.ciudad||''), telegramId:String(row.telegramId||''), telegramUser:String(row.telegramUser||''), tgUserId:String(row.tgUserId||''), tgEstado:String(row.tgEstado||''), respondio:String(row.respondio||''), montoMax:Number(row.montoMax)||0, ultimaRecarga:String(row.ultimaRecarga||'').slice(0,10), notas:String(row.notas||''), origen:String(row.origen||'manual'), createdAt:String(row.createdAt||''), updatedAt:String(row.updatedAt||'') };
   }
   if(key === 'payReservadas'){
     return { id:String(row.id||''), creada:String(row.creada||''), cupo:String(row.cupo||''), cuota:String(row.cuota||''), json:String(row.json||'') };
@@ -1435,6 +1435,8 @@ async function loadAll(){
 // tú manda, lo que hayan agregado otros dispositivos mientras tanto se conserva, y solo se
 // quita lo que tú explícitamente borraste (deletedIds). "force:true" se usa nada más para un
 // reinicio explícito (como "Reiniciar todo" en Cuadre Financiero), donde sí quieres pisarlo todo.
+// Campos que llena el bot de Telegram (Railway): al guardar desde el panel se conserva el valor del Excel.
+const CAMPOS_DEL_BOT = { clientes:['telegramId','telegramUser','tgUserId','tgEstado','respondio'] };
 async function persist(key, options = {}){
   const deletedIds = options.deletedIds || [];
   const force = !!options.force;
@@ -1480,7 +1482,13 @@ async function persist(key, options = {}){
     if(serverArr){
       const map = new Map();
       serverArr.forEach(item => { if(item && item.id) map.set(item.id, item); });
-      state[key].forEach(item => { if(item && item.id) map.set(item.id, item); }); // local manda sobre servidor
+      const delBot = CAMPOS_DEL_BOT[key] || [];
+      state[key].forEach(item => {
+        if(!item || !item.id) return;
+        const sv = map.get(item.id);
+        if(sv) delBot.forEach(k => { if(sv[k] && (!item[k] || (k === 'respondio' && String(sv[k]) > String(item[k])))) item[k] = sv[k]; }); // lo que marcó el bot no se pierde
+        map.set(item.id, item); // local manda sobre servidor
+      });
       deletedIds.forEach(id => map.delete(id));
       toSend = Array.from(map.values());
       state[key] = filtrarCorte(key, toSend); // lo anterior al corte se guarda pero no se muestra
@@ -9930,6 +9938,15 @@ const CLIENTE_NIVELES = [
 function clienteNivel(c){ const m = Number(c && c.montoMax) || 0; return CLIENTE_NIVELES.find(n=>m >= n.min) || CLIENTE_NIVELES[CLIENTE_NIVELES.length-1]; }
 function clientesVisibles(){ return (state.clientes || []).filter(c=>c.origen !== 'borrado'); }
 function clienteTieneTg(c){ return /^\d{4,}$/.test(String(c && c.telegramId || '').trim()); }
+function clienteAlcanzable(c){ return clienteTieneTg(c) || !!String(c && c.tgUserId || '').trim() || cliTel9(c && c.telefono).length === 9; }
+function clienteTgHTML(c){
+  const resp = c.respondio ? `<div style="font-size:11px; color:#43D9A0;">💬 Respondió ${fmtDate(String(c.respondio).slice(0,10))}</div>` : '';
+  const user = c.telegramUser ? `<div style="font-size:11px; color:var(--muted);">@${cliEsc(c.telegramUser)}</div>` : '';
+  if(clienteTieneTg(c)) return `<span style="color:#43D9A0;">✅ Bot</span>${resp}${user}`;
+  if(c.tgUserId) return `<span style="color:var(--accent);">👤 Cuenta PAYWIN</span>${resp}${user}`;
+  if(c.tgEstado === 'notg') return '<span style="color:#ff7a7a;" title="Ese número no tiene Telegram o no deja que lo encuentren">📵 Sin Telegram</span>';
+  return cliTel9(c.telefono).length === 9 ? '<span style="color:var(--muted);" title="Le llega por la cuenta PAYWIN en la próxima difusión">Por número</span>' : '<span style="color:var(--muted);">—</span>';
+}
 const cliEsc = (s)=>String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const cliTel9 = (s)=>String(s||'').replace(/\D/g,'').slice(-9);
 
@@ -9978,11 +9995,12 @@ function renderClientes(){
     <div class="toolbar">
       <div>
         <div class="page-title">Clientes</div>
-        <div class="page-sub">${todos.length} clientes · ${conTg} con Telegram conectado · ${cuenta('vip')} nivel VIP</div>
+        <div class="page-sub">${todos.length} clientes · ${conTg} con el bot · ${todos.filter(c=>c.respondio).length} respondieron · ${cuenta('vip')} nivel VIP</div>
       </div>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <button class="btn" id="cliNuevoBtn">+ Nuevo cliente</button>
         <button class="btn" id="cliDifusionBtn">📣 Difusión masiva</button>
+        <button class="btn secondary" id="cliCuentaBtn">👤 Cuenta de Telegram</button>
         <button class="btn secondary" id="cliLinkBtn">🔗 Link para conectar Telegram</button>
         <button class="btn secondary" id="cliCsvBtn">Exportar CSV</button>
       </div>
@@ -9991,7 +10009,7 @@ function renderClientes(){
       <input id="cliBuscar" placeholder="Buscar nombre, teléfono, cédula..." value="${cliEsc(state.cliQ)}" style="flex:1; min-width:200px; height:37px; padding:0 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--text);">
       ${chip('todos', 'Todos', todos.length)}
       ${CLIENTE_NIVELES.map(n=>chip(n.id, n.nombre, cuenta(n.id))).join('')}
-      ${chip('sintg', 'Sin Telegram', todos.length - conTg)}
+      ${chip('sintg', 'Sin el bot', todos.length - conTg)}
     </div>
     <div style="font-size:12px; color:var(--muted); margin:-6px 0 12px;">Nivel según la recarga más alta: VIP $100 o más · Fuerte $50 a $99 · Medio $20 a $49 · Bajo menos de $20.</div>
     <div class="card" style="overflow-x:auto;">
@@ -9999,7 +10017,7 @@ function renderClientes(){
         ${rows.map(c=>{ const n = clienteNivel(c); return `<tr>
           <td><b>${cliEsc(c.nombre || '-')}</b>${c.ciudad ? `<div style="font-size:11px; color:var(--muted);">${cliEsc(c.ciudad)}</div>` : ''}</td>
           <td class="mono">${cliEsc(c.telefono || '-')}</td>
-          <td>${clienteTieneTg(c) ? `<span style="color:#43D9A0;">✅ Conectado</span>${c.telegramUser ? `<div style="font-size:11px; color:var(--muted);">@${cliEsc(c.telegramUser)}</div>` : ''}` : '<span style="color:var(--muted);">—</span>'}</td>
+          <td>${clienteTgHTML(c)}</td>
           <td class="mono"><b>${Number(c.montoMax) ? fmtMoney(c.montoMax) : '-'}</b>${c.ultimaRecarga ? `<div style="font-size:11px; color:var(--muted);">${fmtDate(c.ultimaRecarga)}</div>` : ''}</td>
           <td><span class="badge" style="background:${n.color}22; color:${n.color}; border:1px solid ${n.color}66;">${n.nombre}</span></td>
           <td style="font-size:12px; color:var(--muted); max-width:240px;">${cliEsc(c.notas || '')}</td>
@@ -10015,6 +10033,7 @@ function renderClientes(){
   document.getElementById('cliNuevoBtn').onclick = ()=>openClienteForm(null);
   document.getElementById('cliDifusionBtn').onclick = openClientesDifusion;
   document.getElementById('cliLinkBtn').onclick = copiarLinkClientes;
+  document.getElementById('cliCuentaBtn').onclick = openTgCuenta;
   document.getElementById('cliCsvBtn').onclick = ()=>exportCSV('clientes');
 }
 
@@ -10030,7 +10049,7 @@ function openClienteForm(editId){
     <div class="field"><label>Cédula</label><input id="c-cedula" value="${v('cedula')}"></div>
     <div class="field"><label>Ciudad</label><input id="c-ciudad" value="${v('ciudad')}"></div>
     <div class="field"><label>Usuario de Telegram (opcional)</label><input id="c-tguser" placeholder="@usuario" value="${v('telegramUser')}"></div>
-    <div style="font-size:12px; color:var(--muted); margin:-4px 0 10px;">${c && clienteTieneTg(c) ? '✅ Su Telegram ya está conectado: le llegan las difusiones.' : 'Para que le lleguen las difusiones, mándale el link de "Conectar Telegram" y que toque Iniciar.'}</div>
+    <div style="font-size:12px; color:var(--muted); margin:-4px 0 10px;">${c && clienteTieneTg(c) ? '✅ Tiene el bot: las difusiones le llegan por el bot.' : 'Las difusiones le llegan por su número desde la cuenta de Telegram PAYWIN (si su número tiene Telegram).'}</div>
     <div class="field"><label>Notas</label><textarea id="c-notas" placeholder="Casa donde juega, cada cuánto recarga, etc.">${v('notas')}</textarea></div>
     <div class="modal-actions">
       <button class="btn secondary" onclick="closeModal()">Cancelar</button>
@@ -10095,14 +10114,74 @@ async function copiarLinkClientes(){
   if(btn){ btn.disabled = false; btn.textContent = txt; }
 }
 
+async function tgCuentaLlamar(modo, datos){
+  const r = await fetch('/api/win-enviar', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(Object.assign({ modo }, datos || {})) });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || 'El bot no respondió.');
+  return j;
+}
+
+// Conectar la cuenta NORMAL de Telegram PAYWIN (la que le escribe por su número a los que no tienen el bot)
+async function openTgCuenta(){
+  openModal(`<h3>👤 Cuenta de Telegram PAYWIN</h3><div id="tgcBody" style="font-size:13.5px;">Revisando...</div>`);
+  const body = ()=>document.getElementById('tgcBody');
+  let est;
+  try{ est = await tgCuentaLlamar('tgcuenta_estado'); }catch(e){ body().innerHTML = `<p style="color:#ff7a7a;">${cliEsc(e.message)}</p><div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Cerrar</button></div>`; return; }
+  if(est.conectada){
+    body().innerHTML = `
+      <p>✅ Conectada: <b>${cliEsc(est.cuenta && est.cuenta.nombre || '')}</b> ${cliEsc(est.cuenta && est.cuenta.telefono || '')}${est.cuenta && est.cuenta.usuario ? ' · @' + cliEsc(est.cuenta.usuario) : ''}</p>
+      <p style="color:var(--muted);">En la difusión masiva, a los clientes que no tienen el bot les llega desde esta cuenta, por su número. Cuando te responden, se marcan solos aquí en Clientes y te llega el aviso. Las respuestas las contestas desde la app de Telegram de esta cuenta.</p>
+      ${est.frenada ? `<p style="color:#ff7a7a;">🛑 ${cliEsc(est.frenada)}</p>` : ''}
+      <div class="modal-actions"><button class="btn secondary" id="tgcSalir">Desconectar</button><button class="btn" onclick="closeModal()">Listo</button></div>`;
+    document.getElementById('tgcSalir').onclick = async ()=>{ if(!confirm('¿Desconectar la cuenta de Telegram del panel?')) return; try{ await tgCuentaLlamar('tgcuenta_salir'); closeModal(); alert('Cuenta desconectada.'); }catch(e){ alert(e.message); } };
+    return;
+  }
+  body().innerHTML = `
+    <p style="color:var(--muted); margin-top:0;">Con una cuenta normal de Telegram el panel le escribe a <b>todos</b> los clientes por su número, aunque no hayan abierto el bot. Usa un número solo para PAYWIN (no tu Telegram personal): si muchos lo reportan como spam, Telegram puede limitar esa cuenta.</p>
+    <ol style="color:var(--muted); font-size:12.5px; padding-left:18px; margin:0 0 12px;">
+      <li>Entra a <a href="https://my.telegram.org" target="_blank" style="color:var(--accent);">my.telegram.org</a> con el número de esa cuenta.</li>
+      <li>Toca <b>API development tools</b>, pon de nombre "PAYWIN Panel" y crea.</li>
+      <li>Copia aquí el <b>api_id</b> y el <b>api_hash</b>.</li>
+    </ol>
+    <div class="field"><label>api_id</label><input id="tgcId" inputmode="numeric" placeholder="1234567"></div>
+    <div class="field"><label>api_hash</label><input id="tgcHash" placeholder="32 letras y números"></div>
+    <div class="field"><label>Número de esa cuenta</label><input id="tgcTel" inputmode="tel" placeholder="0991234567"></div>
+    <div id="tgcPaso2" style="display:none;">
+      <div class="field"><label>Código que te llegó a Telegram</label><input id="tgcCod" inputmode="numeric" placeholder="12345"></div>
+      <div class="field" id="tgcClaveBox" style="display:none;"><label>Clave de verificación en 2 pasos</label><input id="tgcClave" type="password"></div>
+    </div>
+    <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn" id="tgcBtn">Pedir código</button></div>`;
+  const btn = document.getElementById('tgcBtn'); let paso = 1;
+  btn.onclick = async ()=>{
+    btn.disabled = true; const t = btn.textContent; btn.textContent = 'Un momento...';
+    try{
+      if(paso === 1){
+        await tgCuentaLlamar('tgcuenta_codigo', { apiId: document.getElementById('tgcId').value, apiHash: document.getElementById('tgcHash').value, telefono: document.getElementById('tgcTel').value });
+        paso = 2; document.getElementById('tgcPaso2').style.display = ''; btn.textContent = 'Conectar'; btn.disabled = false;
+        document.getElementById('tgcCod').focus(); return;
+      }
+      const j = await tgCuentaLlamar('tgcuenta_entrar', { codigo: document.getElementById('tgcCod').value, clave: document.getElementById('tgcClave').value });
+      if(j.necesitaClave){ document.getElementById('tgcClaveBox').style.display = ''; document.getElementById('tgcClave').focus(); btn.textContent = 'Conectar'; btn.disabled = false; alert('Esta cuenta tiene verificación en 2 pasos: escribe tu clave.'); return; }
+      closeModal(); alert('✅ Cuenta de Telegram conectada al panel.');
+    }catch(e){ alert(e.message); btn.textContent = t; btn.disabled = false; }
+  };
+}
+
 function openClientesDifusion(){
-  const conTg = clientesVisibles().filter(clienteTieneTg);
-  const niveles = CLIENTE_NIVELES.map(n=>({ ...n, n: conTg.filter(c=>clienteNivel(c).id === n.id).length }));
+  const todos = clientesVisibles();
+  const alcanzables = todos.filter(clienteAlcanzable);
+  const niveles = CLIENTE_NIVELES.map(n=>({ ...n, n: alcanzables.filter(c=>clienteNivel(c).id === n.id).length }));
+  const chipSt = 'display:inline-flex; align-items:center; gap:6px; font-size:13px; text-transform:none; letter-spacing:0; white-space:nowrap; padding:6px 10px; border:1px solid var(--border); border-radius:999px; cursor:pointer;';
+  const cbSt = 'width:auto; height:auto; margin:0; padding:0; box-shadow:none;';
   openModal(`
     <h3>📣 Difusión masiva</h3>
-    <p style="color:var(--muted); font-size:13px; margin-top:0;">Llega por privado a los clientes con Telegram conectado (${conTg.length} de ${clientesVisibles().length}). Usa *asteriscos* para negrita.</p>
+    <p style="color:var(--muted); font-size:13px; margin-top:0;">Llega por privado en Telegram: por el bot a los que lo tienen y por la <b>cuenta de Telegram PAYWIN</b> (por su número) a todos los demás. Cuando te responden, se marcan solos. Usa *asteriscos* para negrita.</p>
+    <div id="cliDifCuenta" style="font-size:12.5px; margin:-4px 0 10px; color:var(--muted);">Revisando la cuenta de Telegram...</div>
     <div class="field"><label>¿A quién?</label>
-      <div style="display:flex; flex-wrap:wrap; gap:10px;">${niveles.map(n=>`<label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; text-transform:none; letter-spacing:0; white-space:nowrap; padding:6px 10px; border:1px solid var(--border); border-radius:999px; cursor:pointer;"><input type="checkbox" style="width:auto; height:auto; margin:0; padding:0; box-shadow:none;" class="cliDifNivel" value="${n.id}" ${n.n ? 'checked' : ''}> ${n.nombre} (${n.n})</label>`).join('')}</div>
+      <div style="display:flex; flex-wrap:wrap; gap:10px;">
+        <label style="${chipSt} border-color:var(--accent);"><input type="checkbox" style="${cbSt}" id="cliDifTodos" checked> <b>Todos (${alcanzables.length})</b></label>
+        ${niveles.map(n=>`<label style="${chipSt}"><input type="checkbox" style="${cbSt}" class="cliDifNivel" value="${n.id}" checked> ${n.nombre} (${n.n})</label>`).join('')}
+      </div>
     </div>
     <div class="field"><label>Mensaje</label><textarea id="cliDifTxt" rows="7" placeholder="Ej: 🔥 *PROMO DE HOY* 🔥 ..."></textarea></div>
     <div class="field"><label>Imagen (opcional)</label><input type="file" id="cliDifImg" accept="image/*"><div id="cliDifPrev"></div></div>
@@ -10111,10 +10190,22 @@ function openClientesDifusion(){
       <button class="btn secondary" onclick="closeModal()">Cancelar</button>
       <button class="btn" id="cliDifEnviar">Enviar</button>
     </div>`);
-  let imagen = null;
-  const destinatarios = ()=>{ const sel = Array.from(document.querySelectorAll('.cliDifNivel:checked')).map(x=>x.value); return conTg.filter(c=>sel.includes(clienteNivel(c).id)); };
-  const info = ()=>{ const n = destinatarios().length; document.getElementById('cliDifInfo').textContent = `Se mandará a ${n} cliente${n === 1 ? '' : 's'}.`; document.getElementById('cliDifEnviar').textContent = `Enviar a ${n}`; };
+  let imagen = null, cuentaOk = null;
+  const destinatarios = ()=>{ const sel = Array.from(document.querySelectorAll('.cliDifNivel:checked')).map(x=>x.value); return alcanzables.filter(c=>sel.includes(clienteNivel(c).id)); };
+  const info = ()=>{
+    const l = destinatarios(), bot = l.filter(clienteTieneTg).length, num = l.length - bot;
+    const el = document.getElementById('cliDifInfo'); if(!el) return;
+    el.innerHTML = `Se mandará a <b>${l.length}</b> cliente${l.length === 1 ? '' : 's'}: ${bot} por el bot y ${num} por la cuenta PAYWIN.` +
+      (num && cuentaOk === false ? '<br><span style="color:#ff7a7a;">⚠️ La cuenta de Telegram PAYWIN no está conectada: a esos ' + num + ' no les llegará. Toca "👤 Cuenta de Telegram" para conectarla.</span>' : '') +
+      (num ? `<br><span style="color:var(--muted); font-size:12px;">Por la cuenta se manda despacio (1 cada 15-30 s): ${num} tardan unos ${Math.ceil(num * 22 / 60)} min. Al terminar te llega el resumen por Telegram.</span>` : '');
+    document.getElementById('cliDifEnviar').textContent = `Enviar a ${l.length}`;
+    const todosCb = document.getElementById('cliDifTodos'); const cbs = document.querySelectorAll('.cliDifNivel');
+    todosCb.checked = Array.from(cbs).every(x=>x.checked);
+  };
+  document.getElementById('cliDifTodos').onchange = (e)=>{ document.querySelectorAll('.cliDifNivel').forEach(x=>x.checked = e.target.checked); info(); };
   document.querySelectorAll('.cliDifNivel').forEach(x=>x.onchange = info); info();
+  tgCuentaLlamar('tgcuenta_estado').then(j=>{ cuentaOk = !!j.conectada; const el = document.getElementById('cliDifCuenta'); if(el) el.innerHTML = j.conectada ? `👤 Cuenta PAYWIN conectada: <b>${cliEsc(j.cuenta && j.cuenta.nombre || '')}</b> ${cliEsc(j.cuenta && j.cuenta.telefono || '')}${j.frenada ? ' · <span style="color:#ff7a7a;">' + cliEsc(j.frenada) + '</span>' : ''}` : '<span style="color:#ff7a7a;">👤 Cuenta de Telegram PAYWIN sin conectar.</span>'; info(); })
+    .catch(()=>{ const el = document.getElementById('cliDifCuenta'); if(el) el.textContent = 'No pude revisar la cuenta de Telegram (el bot no respondió).'; });
   document.getElementById('cliDifImg').onchange = async (e)=>{
     const f = e.target.files && e.target.files[0]; imagen = null; document.getElementById('cliDifPrev').innerHTML = '';
     if(!f) return;
@@ -10125,15 +10216,16 @@ function openClientesDifusion(){
     const texto = document.getElementById('cliDifTxt').value.trim();
     const lista = destinatarios();
     if(!texto && !imagen) return alert('Escribe el mensaje o sube una imagen.');
-    if(!lista.length) return alert('No hay clientes con Telegram conectado en los niveles que marcaste.');
+    if(!lista.length) return alert('No hay clientes en los niveles que marcaste.');
     if(!confirm(`¿Mandar este mensaje por Telegram a ${lista.length} cliente${lista.length === 1 ? '' : 's'}?\n\nNo se puede deshacer.`)) return;
     const b = e.target; b.disabled = true; b.textContent = 'Enviando...';
     try{
-      const r = await fetch('/api/win-enviar', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ modo:'clientes_difusion', texto, imagen, ids: lista.map(c=>c.telegramId), titulo: texto.split('\n')[0].replace(/[*_]/g, '').slice(0, 40) }) });
+      const destinos = lista.map(c=>({ id:c.id, nombre:c.nombre, telefono:c.telefono, telegramId: clienteTieneTg(c) ? c.telegramId : '', tgUserId:c.tgUserId || '' }));
+      const r = await fetch('/api/win-enviar', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ modo:'clientes_difusion', texto, imagen, destinos, titulo: texto.split('\n')[0].replace(/[*_]/g, '').slice(0, 40) }) });
       const j = await r.json().catch(()=>({}));
       if(!r.ok) throw new Error(j.error || 'El bot no respondió.');
       closeModal();
-      alert(`✅ Listo: el bot está mandando el mensaje a ${j.total} cliente${j.total === 1 ? '' : 's'}.\nCuando termine te llega el resumen por Telegram.`);
+      alert(`✅ Listo: se está mandando a ${j.total} cliente${j.total === 1 ? '' : 's'}` + (j.porCuenta != null ? ` (${j.porBot} por el bot y ${j.porCuenta} por la cuenta PAYWIN).` : '.') + `\nCuando termine te llega el resumen por Telegram.`);
     }catch(err){ b.disabled = false; info(); alert('No se pudo mandar: ' + err.message); }
   };
 }
@@ -10651,7 +10743,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, difusion';
+const PANEL_VERSION = '6 dic, difusion a todos';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){

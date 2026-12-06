@@ -53,49 +53,83 @@ async function conectar(from, contacto) {
 }
 
 let enviando = false;
-async function difundir({ texto, imagen, ids, titulo }) {
-  enviando = true;
-  let ok = 0; const bloqueados = [], fallidos = [];
+let cuenta = null; // ./cuenta-tg (cuenta normal de Telegram PAYWIN)
+
+// Manda por el BOT a un chat. Lanza error si falla.
+let fileIdBot = '';
+async function enviarBot(id, caption, imagen) {
+  if (imagen && (imagen.base64 || imagen.url)) {
+    if (fileIdBot || imagen.url) {
+      await H.tg('sendPhoto', { chat_id: id, photo: fileIdBot || imagen.url, ...(caption ? { caption: caption.slice(0, 1024), parse_mode: 'HTML' } : {}) });
+    } else {
+      const fd = new FormData();
+      fd.append('chat_id', String(id));
+      if (caption) { fd.append('caption', caption.slice(0, 1024)); fd.append('parse_mode', 'HTML'); }
+      fd.append('photo', new Blob([Buffer.from(imagen.base64, 'base64')], { type: imagen.mediaType || 'image/jpeg' }), 'promo.jpg');
+      const r = await fetch(`https://api.telegram.org/bot${H.TG_TOKEN()}/sendPhoto`, { method: 'POST', body: fd });
+      const j = await r.json().catch(() => ({}));
+      if (!j.ok) throw new Error(j.description || 'Telegram sendPhoto ' + r.status);
+      const fotos = j.result && j.result.photo; if (fotos && fotos.length) fileIdBot = fotos[fotos.length - 1].file_id;
+    }
+    if (caption.length > 1024) await H.tg('sendMessage', { chat_id: id, text: caption, parse_mode: 'HTML' });
+  } else {
+    await H.tg('sendMessage', { chat_id: id, text: caption, parse_mode: 'HTML', disable_web_page_preview: true });
+  }
+}
+
+// destinos: [{ id, nombre, telefono, telegramId, tgUserId }]
+// 1) los que tienen el bot -> por el bot (rápido)   2) los demás -> por la cuenta PAYWIN (despacio)
+async function difundir({ texto, imagen, destinos, titulo }) {
+  enviando = true; fileIdBot = '';
+  if (cuenta) cuenta.empezarDifusion();
   const caption = aHtml(texto || '');
-  // la foto se sube UNA vez; las demás veces se reusa su file_id (más rápido y no gasta datos)
-  let fileId = '';
+  let porBot = 0, porCuenta = 0;
+  const notg = [], fallidos = [], sinNumero = [], marcar = new Map(); // id cliente -> cambios
+  let frenada = '';
   try {
-    for (const id of ids) {
-      try {
-        if (imagen && (imagen.base64 || imagen.url)) {
-          if (fileId || imagen.url) {
-            await H.tg('sendPhoto', { chat_id: id, photo: fileId || imagen.url, ...(caption ? { caption: caption.slice(0, 1024), parse_mode: 'HTML' } : {}) });
-          } else {
-            const fd = new FormData();
-            fd.append('chat_id', String(id));
-            if (caption) { fd.append('caption', caption.slice(0, 1024)); fd.append('parse_mode', 'HTML'); }
-            fd.append('photo', new Blob([Buffer.from(imagen.base64, 'base64')], { type: imagen.mediaType || 'image/jpeg' }), 'promo.jpg');
-            const r = await fetch(`https://api.telegram.org/bot${H.TG_TOKEN()}/sendPhoto`, { method: 'POST', body: fd });
-            const j = await r.json().catch(() => ({}));
-            if (!j.ok) throw new Error(j.description || 'Telegram sendPhoto ' + r.status);
-            const fotos = j.result && j.result.photo; if (fotos && fotos.length) fileId = fotos[fotos.length - 1].file_id;
-          }
-          if (caption.length > 1024) await H.tg('sendMessage', { chat_id: id, text: caption, parse_mode: 'HTML' });
-        } else {
-          await H.tg('sendMessage', { chat_id: id, text: caption, parse_mode: 'HTML', disable_web_page_preview: true });
-        }
-        ok++;
-      } catch (e) {
-        if (/blocked|deactivated|chat not found|Forbidden/i.test(e.message)) bloqueados.push(id); else fallidos.push(id);
+    const paraCuenta = [];
+    for (const d of destinos) {
+      if (!d.telegramId) { paraCuenta.push(d); continue; }
+      try { await enviarBot(d.telegramId, caption, imagen); porBot++; }
+      catch (e) {
         if (/Too Many Requests/i.test(e.message)) await new Promise((r) => setTimeout(r, 5000));
+        paraCuenta.push(d); // lo bloqueó o borró el chat: se intenta por la cuenta
       }
-      await new Promise((r) => setTimeout(r, 60)); // ~16 por segundo, lejos del límite de Telegram
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    const hayCuenta = cuenta && cuenta.estado().conectada;
+    for (let i = 0; i < paraCuenta.length; i++) {
+      const d = paraCuenta[i];
+      if (!d.telefono && !d.tgUserId) { sinNumero.push(d); continue; }
+      if (!hayCuenta) { fallidos.push(d); continue; }
+      const r = await cuenta.enviarA(d, { texto, imagen });
+      if (r.ok) { porCuenta++; if (d.id && r.userId) marcar.set(d.id, { tgUserId: r.userId, tgEstado: 'cuenta' }); }
+      else if (r.motivo === 'notg') { notg.push(d); if (d.id) marcar.set(d.id, { tgEstado: 'notg' }); }
+      else if (r.motivo === 'frenada') { frenada = r.error; fallidos.push(...paraCuenta.slice(i)); break; }
+      else fallidos.push(d);
+      if (i < paraCuenta.length - 1) await cuenta.pausaCuenta();
+    }
+    if (marcar.size) {
+      const ahora = new Date().toISOString();
+      await H.cambiarHoja(HOJA, (filas) => filas.map((f) => marcar.has(String(f.id)) ? { ...f, ...marcar.get(String(f.id)), updatedAt: ahora } : f)).catch((e) => console.error('Marcar clientes:', e.message));
     }
   } finally { enviando = false; }
-  const t = `📣 <b>Difusión a clientes${titulo ? ' — ' + H.esc(titulo) : ''}</b>\n✅ Llegó a ${ok} de ${ids.length}` +
-    (bloqueados.length ? `\n🚫 ${bloqueados.length} bloquearon al bot o borraron su Telegram` : '') +
-    (fallidos.length ? `\n⚠️ ${fallidos.length} fallaron por otro motivo` : '');
+  const total = destinos.length;
+  const sinCuenta = !(cuenta && cuenta.estado().conectada) && fallidos.length;
+  const t = `📣 <b>Difusión masiva${titulo ? ' — ' + H.esc(titulo) : ''}</b>\n✅ Llegó a ${porBot + porCuenta} de ${total}` +
+    (porBot ? `\n🤖 ${porBot} por el bot` : '') + (porCuenta ? `\n👤 ${porCuenta} por la cuenta PAYWIN` : '') +
+    (notg.length ? `\n📵 ${notg.length} no tienen Telegram con ese número (o no dejan que los encuentren)` : '') +
+    (sinNumero.length ? `\n☎️ ${sinNumero.length} no tienen número guardado` : '') +
+    (fallidos.length ? `\n⚠️ ${fallidos.length} no se mandaron${sinCuenta ? ': la cuenta de Telegram PAYWIN no está conectada (panel → Clientes)' : ''}` : '') +
+    (frenada ? `\n🛑 ${H.esc(frenada)}` : '');
   await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), parse_mode: 'HTML', text: t }).catch(() => {});
-  return { ok, bloqueados, fallidos };
+  return { porBot, porCuenta };
 }
 
 function montar(app, helpers, { requireApiKey }) {
   H = helpers;
+  cuenta = require('./cuenta-tg');
+  cuenta.montar(app, helpers, { requireApiKey });
 
   // Escucha: /start cliente  y  el contacto compartido
   H.hooks.push(async (u) => {
@@ -128,13 +162,18 @@ function montar(app, helpers, { requireApiKey }) {
 
   app.post('/clientes/difusion', requireApiKey, async (req, res) => {
     const b = req.body || {};
-    const ids = Array.from(new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => String(x).replace(/\D/g, '')).filter(Boolean)));
-    if (!ids.length) return res.status(400).json({ error: 'No hay clientes con Telegram conectado en esa lista.' });
+    const limpio = (x) => String(x || '').replace(/\D/g, '');
+    let destinos = Array.isArray(b.destinos) ? b.destinos.map((d) => ({ id: String(d.id || ''), nombre: String(d.nombre || ''), telefono: String(d.telefono || ''), telegramId: limpio(d.telegramId), tgUserId: limpio(d.tgUserId) }))
+      : (Array.isArray(b.ids) ? b.ids : []).map((x) => ({ id: '', nombre: '', telefono: '', telegramId: limpio(x), tgUserId: '' })); // panel viejo
+    const vistos = new Set();
+    destinos = destinos.filter((d) => { const k = d.telegramId || d.tgUserId || limpio(d.telefono).slice(-9) || d.id; if (!k || vistos.has(k)) return false; vistos.add(k); return true; });
+    if (!destinos.length) return res.status(400).json({ error: 'No hay clientes en esa lista.' });
     if (!String(b.texto || '').trim() && !(b.imagen && (b.imagen.base64 || b.imagen.url))) return res.status(400).json({ error: 'Falta el mensaje.' });
     if (enviando) return res.status(409).json({ error: 'Todavía estoy mandando la difusión anterior. Espera a que te llegue el resumen por Telegram.' });
-    res.json({ ok: true, total: ids.length });
-    difundir({ texto: String(b.texto || ''), imagen: b.imagen || null, ids, titulo: String(b.titulo || '') })
-      .catch((e) => H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: '⚠️ La difusión a clientes se cortó: ' + e.message }).catch(() => {}));
+    const porCuenta = destinos.filter((d) => !d.telegramId).length;
+    res.json({ ok: true, total: destinos.length, porBot: destinos.length - porCuenta, porCuenta, cuentaConectada: !!(cuenta && cuenta.estado().conectada) });
+    difundir({ texto: String(b.texto || ''), imagen: b.imagen || null, destinos, titulo: String(b.titulo || '') })
+      .catch((e) => { enviando = false; H.tg('sendMessage', { chat_id: H.TG_ADMIN(), text: '⚠️ La difusión a clientes se cortó: ' + e.message }).catch(() => {}); });
   });
 }
 
