@@ -3639,8 +3639,19 @@ function renderWin(){
   const sent = outboxRows.filter(o=>o.status==='enviado');
   const reminderRows = [...state.winReminders].filter(r=>!r.done).sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999') || (a.dueTime||'99:99').localeCompare(b.dueTime||'99:99'));
 
+  // ---- datos de hoy para la franja de arriba (dic-2026, Win v3) ----
+  const hoyEC = winGanFechaMas(0);
+  const esHoy = (d)=>String(d || '').slice(0,10) === hoyEC;
+  const gratisHoy = (state.freeBets || []).filter(b=>esHoy(b.date)).length;
+  const stakesHoy = (state.stakes || []).filter(b=>esHoy(b.date)).length;
+  const hace7 = Date.now() - 7 * 864e5;
+  const ult7 = [...(state.freeBets || []), ...(state.stakes || [])].filter(b=>new Date(b.date).getTime() >= hace7);
+  const g7 = ult7.filter(b=>b.result === 'won').length, p7 = ult7.filter(b=>b.result === 'lost').length;
+  const efect7 = g7 + p7 ? Math.round(g7 / (g7 + p7) * 100) + '%' : '—';
+  const tile = (id, ico, t, d)=>`<button class="wv3-tile" id="${id}" type="button"><i class="wv3-ic">${winIcon(ico)}</i><span>${t}</span><small>${d}</small></button>`;
+
   document.getElementById('main').innerHTML = `
-    <div class="win-fullscreen">
+    <div class="win-fullscreen wv3">
       <div class="win-intro" id="winIntro">
         <div class="win-intro-bar" id="winIntroBar">
           <div class="win-intro-frame">
@@ -3660,94 +3671,103 @@ function renderWin(){
           </svg>
         </div>
       </div>
-      <div class="win-corner-icons">
+      <header class="wv3-top">
+        <div class="wv3-head">
+          <div class="wv3-kicker">CENTRO DE MANDO · PAYWIN</div>
+          <div class="wv3-h1">Win</div>
+          <div class="wv3-sub">Ecuador <b id="winHudClock">--:--</b> · micrófono ${winModoManual() ? 'manual' : 'automático'}</div>
+        </div>
+        <div class="win-corner-icons wv3-tools">
         <button class="win-icon-btn" id="winMemoryBtn" title="Lo que Win sabe de ti" aria-label="Lo que Win sabe de ti">${winIcon('memoria')}<span class="win-lbl">Memoria</span>${state.winMemory.length ? `<span class="win-icon-badge">${state.winMemory.length}</span>` : ''}</button>
         <button class="win-icon-btn" id="winNumbersBtn" title="Números de WhatsApp" aria-label="Números de WhatsApp">${winIcon('telefono')}<span class="win-lbl">Números</span></button>
         <button class="win-icon-btn" id="winTemplatesBtn" title="Imágenes guardadas" aria-label="Imágenes guardadas">${winIcon('imagen')}<span class="win-lbl">Imágenes</span>${state.winTemplates.length ? `<span class="win-icon-badge">${state.winTemplates.length}</span>` : ''}</button>
         <button class="win-icon-btn" id="winMicModeBtn" title="${winModoManual() ? 'Micrófono manual · toca para pasar a escucha automática' : 'Escucha automática · toca para pasar a micrófono manual'}" aria-label="Cambiar modo del micrófono">${winIcon(winModoManual() ? 'mic' : 'ojo')}<span class="win-lbl">${winModoManual() ? 'Mic manual' : 'Mic auto'}</span></button>
-      </div>
-      <div class="win-hud" aria-hidden="true">
-        <div>Ecuador <b id="winHudClock">--:--</b></div>
-        <div>Micrófono <b>${winModoManual() ? 'manual' : 'automático'}</b></div>
-      </div>
-      <div class="win-brand"><span id="winBrandDot" class="win-brand-dot win-brand-dot-idle"></span>WIN</div>
-      <div class="win-aura-wrap" id="winAuraWrap">
-        <canvas id="winFx" class="win-fx" aria-hidden="true"></canvas>
-        <div class="win-dial"></div>
-        <div class="win-dial-inner"></div>
-        <div class="win-ring win-ring-1"></div>
-        <div class="win-ring win-ring-2"></div>
-        <div id="winOrb" class="win-orb win-orb-idle">
-          <svg class="win-reactor" viewBox="-120 -120 240 240">
-            <g class="r-segs-group">
-              ${Array.from({ length: 16 }, (_, i) => {
-                const a = (i / 16) * Math.PI * 2 - Math.PI / 2;
-                const x1 = (Math.cos(a) * 70).toFixed(1), y1 = (Math.sin(a) * 70).toFixed(1);
-                const x2 = (Math.cos(a) * 100).toFixed(1), y2 = (Math.sin(a) * 100).toFixed(1);
-                return `<line class="r-seg r-seg-on" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
-              }).join('')}
-            </g>
-            <circle class="r-ring" cx="0" cy="0" r="102"/>
-            <circle class="r-ring r-ring-in" cx="0" cy="0" r="66"/>
-            <path class="r-tri" d="M0,-52 L46,30 L-46,30 Z"/>
-            <path class="r-tri r-tri-in" d="M0,-30 L28,20 L-28,20 Z"/>
-            <circle class="r-core" cx="0" cy="0" r="10"/>
-          </svg>
         </div>
-        <div class="win-shock-ring" id="winShockRing"></div>
-        <div class="win-burst-badge" id="winBurstBadge"><span class="win-burst-dot"></span><span id="winBurstBadgeText">0</span></div>
-        <div class="win-sparks" id="winSparks">
-          ${Array.from({ length: 22 }, (_, i) => {
-            const r = 130 + Math.round(Math.random() * 70);
-            const dur = (3.5 + Math.random() * 4).toFixed(2);
-            const delay = (Math.random() * -8).toFixed(2);
-            const startAngle = Math.round(Math.random() * 360);
-            const op = (0.55 + Math.random() * 0.45).toFixed(2);
-            return `<span class="win-spark" style="--spark-r:${r}px; --spark-op:${op}; animation-duration:${dur}s, ${(1.4 + Math.random()*1.8).toFixed(2)}s; animation-delay:${delay}s, ${delay}s; transform:rotate(${startAngle}deg);"></span>`;
-          }).join('')}
-        </div>
-      </div>
-      <div id="winStatus" class="win-status">Activando a Win...</div>
-      <div id="winBars" class="win-bars">${'<span class="win-bar"></span>'.repeat(7)}</div>
-      <div id="winLiveTranscript" class="win-live-transcript"></div>
-      <div class="win-power-row">
-        <button class="win-power-btn" id="winPowerOnBtn" type="button">${winIcon('power')}Encender Win</button>
-        <button class="win-power-btn" id="winPowerOffBtn" type="button">${winIcon('power')}Apagar Win</button>
-      </div>
-      <div class="win-qgrid">
-        <div class="win-qg" style="--c:#E6C068;">
-          <div class="win-qg-t">Apuestas</div>
-          <div class="win-qrow">
-            <button class="win-quick-btn" id="winQuickApuestaGratisBtn" type="button">${winIcon('trofeo')}<span>Apuesta gratis</span></button>
-            <button class="win-quick-btn" id="winQuickGanadaBtn" type="button">${winIcon('trofeo')}<span>Apuesta ganada</span></button>
+      </header>
+      <div class="wv3-grid">
+        <section class="wv3-core">
+          <div class="win-brand"><span id="winBrandDot" class="win-brand-dot win-brand-dot-idle"></span>WIN</div>
+        <div class="win-aura-wrap" id="winAuraWrap">
+          <canvas id="winFx" class="win-fx" aria-hidden="true"></canvas>
+          <div class="win-dial"></div>
+          <div class="win-dial-inner"></div>
+          <div class="win-ring win-ring-1"></div>
+          <div class="win-ring win-ring-2"></div>
+          <div id="winOrb" class="win-orb win-orb-idle">
+            <svg class="win-reactor" viewBox="-120 -120 240 240">
+              <g class="r-segs-group">
+                ${Array.from({ length: 16 }, (_, i) => {
+                  const a = (i / 16) * Math.PI * 2 - Math.PI / 2;
+                  const x1 = (Math.cos(a) * 70).toFixed(1), y1 = (Math.sin(a) * 70).toFixed(1);
+                  const x2 = (Math.cos(a) * 100).toFixed(1), y2 = (Math.sin(a) * 100).toFixed(1);
+                  return `<line class="r-seg r-seg-on" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+                }).join('')}
+              </g>
+              <circle class="r-ring" cx="0" cy="0" r="102"/>
+              <circle class="r-ring r-ring-in" cx="0" cy="0" r="66"/>
+              <path class="r-tri" d="M0,-52 L46,30 L-46,30 Z"/>
+              <path class="r-tri r-tri-in" d="M0,-30 L28,20 L-28,20 Z"/>
+              <circle class="r-core" cx="0" cy="0" r="10"/>
+            </svg>
+          </div>
+          <div class="win-shock-ring" id="winShockRing"></div>
+          <div class="win-burst-badge" id="winBurstBadge"><span class="win-burst-dot"></span><span id="winBurstBadgeText">0</span></div>
+          <div class="win-sparks" id="winSparks">
+            ${Array.from({ length: 22 }, (_, i) => {
+              const r = 130 + Math.round(Math.random() * 70);
+              const dur = (3.5 + Math.random() * 4).toFixed(2);
+              const delay = (Math.random() * -8).toFixed(2);
+              const startAngle = Math.round(Math.random() * 360);
+              const op = (0.55 + Math.random() * 0.45).toFixed(2);
+              return `<span class="win-spark" style="--spark-r:${r}px; --spark-op:${op}; animation-duration:${dur}s, ${(1.4 + Math.random()*1.8).toFixed(2)}s; animation-delay:${delay}s, ${delay}s; transform:rotate(${startAngle}deg);"></span>`;
+            }).join('')}
           </div>
         </div>
-        <div class="win-qg" style="--c:#E6C068;">
-          <div class="win-qg-t">Stake de pago</div>
-          <div class="win-qrow">
-            <button class="win-quick-btn" id="winQuickStakeBtn" type="button">${winIcon('testimonio')}<span>Anuncio stake de pago</span></button>
-            <button class="win-quick-btn" id="winQuickCanalStakeBtn" type="button">${winIcon('testimonio')}<span>Enviar stake al canal</span></button>
+          <div id="winStatus" class="win-status">Activando a Win...</div>
+          <div id="winBars" class="win-bars">${'<span class="win-bar"></span>'.repeat(7)}</div>
+          <div id="winLiveTranscript" class="win-live-transcript"></div>
+          <div class="win-power-row">
+            <button class="win-power-btn" id="winPowerOnBtn" type="button">${winIcon('power')}Encender Win</button>
+            <button class="win-power-btn" id="winPowerOffBtn" type="button">${winIcon('power')}Apagar Win</button>
           </div>
-        </div>
-        <div class="win-qg" style="--c:#E6C068;">
-          <div class="win-qg-t">Comunidad</div>
-          <div class="win-qrow">
-            <button class="win-quick-btn" id="winQuickPartidosBtn" type="button">${winIcon('difusion')}<span>Publicidad del día</span></button>
-            <button class="win-quick-btn" id="winQuickCensBtn" type="button">${winIcon('testimonio')}<span>Mandar apuestas censuradas</span></button>
-            <button class="win-quick-btn" id="winQuickFlyersBtn" type="button">${winIcon('difusion')}<span>Flyers de la semana</span></button>
-            <button class="win-quick-btn" id="winQuickProtocoloBtn" type="button">${winIcon('sol')}<span>Mandar protocolo de la mañana</span></button>
-            <button class="win-quick-btn" id="winQuickMensajeBtn" type="button">${winIcon('difusion')}<span>Mensaje a la comunidad</span></button>
-            <button class="win-quick-btn" id="winQuickComunicadoBtn" type="button">${winIcon('difusion')}<span>Comunicado</span></button>
-            <button class="win-quick-btn" id="winQuickReporteBtn" type="button">${winIcon('trofeo')}<span>Reporte de rendimiento</span></button>
+          <div id="winTypeBox" class="wv3-chat">
+            <textarea id="winCommandInput" rows="1" placeholder="Escríbele a Win… ej: manda la apuesta gratis de hoy"></textarea>
+            <button class="btn" id="winSendBtn" title="Enviar">Enviar</button>
           </div>
-        </div>
-      </div>
-      <button class="win-type-toggle" id="winTypeToggleBtn">Prefiero escribir</button>
-      <div id="winTypeBox" style="display:none; margin-top:16px; width:100%; max-width:560px; text-align:left;">
-        <div style="display:flex; gap:10px; align-items:flex-start;">
-          <textarea id="winCommandInput" rows="2" placeholder="Ej: manda una apuesta al VIP..." style="flex:1; resize:vertical;"></textarea>
-          <button class="btn" id="winSendBtn">Enviar</button>
-        </div>
+          <button class="win-type-toggle" id="winTypeToggleBtn" style="display:none;">Prefiero escribir</button>
+        </section>
+        <section class="wv3-side">
+          <div class="wv3-stats">
+            <div class="wv3-stat"><small>Apuestas gratis hoy</small><b>${gratisHoy}</b></div>
+            <div class="wv3-stat"><small>Stakes hoy</small><b>${stakesHoy}</b></div>
+            <div class="wv3-stat"><small>Efectividad 7 días</small><b>${efect7}</b><em>${g7} ganadas · ${p7} perdidas</em></div>
+            <div class="wv3-stat"><small>Recordatorios</small><b>${reminderRows.length}</b><em>${pending.length ? pending.length + ' por enviar' : 'al día'}</em></div>
+          </div>
+          <div class="wv3-group">
+            <div class="wv3-gt"><span>Apuestas</span></div>
+            <div class="wv3-tiles">
+              ${tile('winQuickApuestaGratisBtn', 'trofeo', 'Apuesta gratis', 'Publicar el pick en Gratis 1, 2 y 3')}
+              ${tile('winQuickGanadaBtn', 'trofeo', 'Apuesta ganada', 'Celebrar una ganada en los grupos')}
+            </div>
+          </div>
+          <div class="wv3-group">
+            <div class="wv3-gt"><span>Stake de pago</span></div>
+            <div class="wv3-tiles">
+              ${tile('winQuickStakeBtn', 'testimonio', 'Anuncio stake de pago', 'Publicar el stake del día')}
+              ${tile('winQuickCanalStakeBtn', 'testimonio', 'Enviar stake al canal', 'Mandarlo al canal de pago de Telegram')}
+            </div>
+          </div>
+          <div class="wv3-group">
+            <div class="wv3-gt"><span>Comunidad</span></div>
+            <div class="wv3-tiles">
+              ${tile('winQuickProtocoloBtn', 'sol', 'Protocolo de la mañana', 'Buenos días, recargas y apuesta gratis')}
+              ${tile('winQuickPartidosBtn', 'difusion', 'Publicidad del día', 'Partidos del día para los grupos')}
+              ${tile('winQuickFlyersBtn', 'imagen', 'Flyers de la semana', 'Armar y mandar los flyers')}
+              ${tile('winQuickMensajeBtn', 'difusion', 'Mensaje a la comunidad', 'Texto o imagen a los grupos')}
+              ${tile('winQuickReporteBtn', 'trofeo', 'Reporte de rendimiento', 'Resultados para compartir')}
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   `;
@@ -3766,7 +3786,6 @@ function renderWin(){
     actualizarPower();
   };
   document.getElementById('winPowerOffBtn').onclick = ()=>{ stopWinListening(); actualizarPower(); };
-  document.getElementById('winQuickCensBtn').onclick = ()=>{ playWinSfx('action'); openApuestasCensuradasModal(); };
   document.getElementById('winQuickProtocoloBtn').onclick = async ()=>{
     if(!confirm('¿Mandar ahora todo el protocolo de la mañana (buenos días, recargas y retiros, beneficios y apuesta gratis) a los grupos? Esto es REAL: les llega a las comunidades. Si lo mandas ahora, el automático de las 8 a. m. de hoy ya NO lo repite.')) return;
     const btn = document.getElementById('winQuickProtocoloBtn'); const txt = btn.querySelector('span').textContent;
@@ -3788,7 +3807,6 @@ function renderWin(){
     finally{ btn.disabled = false; btn.querySelector('span').textContent = txt; }
   };
   document.getElementById('winQuickMensajeBtn').onclick = ()=>{ playWinSfx('action'); openWinMensajeForm(); };
-  document.getElementById('winQuickComunicadoBtn').onclick = ()=>{ playWinSfx('action'); openWinContentForm('', ['Gratis 1','Gratis 2','Gratis 3'], 'Mandar comunicado'); };
   document.getElementById('winQuickStakeBtn').onclick = ()=>{ playWinSfx('action'); openStakePagoUploadModal(); };
   if(document.getElementById('winQuickApuestaVipBtn')) document.getElementById('winQuickApuestaVipBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['VIP'], WIN_FIJO.vip); };
   document.getElementById('winQuickApuestaGratisBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['Gratis 1','Gratis 2','Gratis 3'], WIN_FIJO.gratis); };
@@ -3804,11 +3822,7 @@ function renderWin(){
   actualizarPower();
   winFxInit();
   winHudInit();
-  document.getElementById('winTypeToggleBtn').onclick = ()=>{
-    const box = document.getElementById('winTypeBox');
-    box.style.display = box.style.display === 'none' ? 'block' : 'none';
-    if(box.style.display === 'block') document.getElementById('winCommandInput').focus();
-  };
+  // la caja para escribir ahora está siempre a la vista (Win v3)
   document.getElementById('winMemoryBtn').onclick = openWinMemoryModal;
   document.getElementById('winTemplatesBtn').onclick = openWinTemplatesModal;
   document.getElementById('winNumbersBtn').onclick = openWinNumbersModal;
@@ -10788,7 +10802,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, candado x seccion';
+const PANEL_VERSION = '6 dic, win v3';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
