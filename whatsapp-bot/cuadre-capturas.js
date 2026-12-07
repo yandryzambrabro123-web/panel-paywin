@@ -5,6 +5,7 @@
 //   Retiro de cliente   -> entra a la Caja Más Parley, sale del banco
 //   Me recargo          -> sale de la Caja Más Parley, entra a la Cuenta Jugador Más Parley
 //   Me retiro           -> sale de la Cuenta Jugador (7-dic: solo eso; el dinero llega después)
+//   Pago / salida       -> sale del banco (transferencia mía a una cuenta que no es mía; solo se registra la salida)
 //   Me pagan mi retiro  -> entra al banco (la transferencia del agente que me paga mi retiro)
 //   Compro saldo        -> sale del banco, entra a la caja de agente (Más Parley u otra casa)
 // Cuenta de jugador de Yandry en Más Parley: a nombre de ALBERTO ZAMBRANO (también vale si sale Yandry Zambrano).
@@ -19,7 +20,7 @@ const BANCOS = [['pichincha', 'Banco Pichincha'], ['guayaquil', 'Banco Guayaquil
 const CAJAS = { masparley: 'Caja Más Parley', ecuabet: 'Caja Ecuabet', onexbet: 'Caja OneXBet' };
 const JUGADOR = ['jugadormasparley', 'Cuenta Jugador Más Parley'];
 const OPS = {
-  rc: 'Recarga a cliente', rt: 'Retiro de cliente', cs: 'Compro saldo', mr: 'Me recargo', mt: 'Me retiro', cm: 'Me pagan mi retiro', pg: 'Pago stake / VIP'
+  rc: 'Recarga a cliente', rt: 'Retiro de cliente', cs: 'Compro saldo', mr: 'Me recargo', mt: 'Me retiro', cm: 'Me pagan mi retiro', sa: 'Pago / salida', pg: 'Pago stake / VIP'
 };
 const nombreCuenta = (id) => (BANCOS.find((b) => b[0] === id) || [])[1] || CAJAS[id] || (id === JUGADOR[0] ? JUGADOR[1] : id);
 const pendientes = new Map(); // id corto -> { sha, monto, banco, casa, op, ref, fecha, cliente, hecho, ts }
@@ -34,13 +35,14 @@ function partes(p) {
     case 'mr': return [['masparley', 'out'], [JUGADOR[0], 'in']];
     case 'mt': return [[JUGADOR[0], 'out']];
     case 'cm': return [[p.banco, 'in']];
+    case 'sa': return [[p.banco, 'out']];
     case 'cs': return [[p.banco, 'out'], [casa, 'in']];
     case 'pg': return [[p.banco, 'in']];
     default: return [];
   }
 }
 const necesitaBanco = (op) => op !== 'mr' && op !== 'mt';
-const DEL_DUENO = ['mr', 'mt', 'cm', 'cs']; // operaciones del dueño: no se registra cliente
+const DEL_DUENO = ['mr', 'mt', 'cm', 'cs', 'sa']; // operaciones del dueño: no se registra cliente
 
 async function leerConIA(buf, texto) {
   const key = String(process.env.ANTHROPIC_API_KEY || '').trim();
@@ -54,19 +56,20 @@ Operaciones:
 - "mr" ME RECARGO: recarga a la PROPIA cuenta de jugador del dueño en Más Parley (sale de su caja de agente). Su cuenta de jugador está a nombre de ALBERTO ZAMBRANO (también puede salir Yandry Zambrano): toda recarga a ese jugador es "mr", nunca "rc".
 - "mt" ME RETIRO: el dueño retira saldo de SU cuenta de jugador (ALBERTO ZAMBRANO) en Más Parley: pantalla o nota de retiro a ese jugador. El dinero todavía no llega al banco.
 - "cm" ME PAGAN MI RETIRO: otro agente le transfiere al dueño el dinero de su propio retiro (entra a su banco). En el chat se ve que el dueño pidió/hizo su retiro y el agente le manda la transferencia.
+- "sa" PAGO / SALIDA: la captura es SOLO un comprobante de transferencia que SALE de una cuenta del dueño (ej. "Transferencia exitosa" desde su ProduBanco, Pichincha o Guayaquil) hacia una cuenta que NO es suya, y no se ve más contexto (sin chat que diga que es retiro de cliente o compra de saldo). Solo se registra la salida de su banco; a dónde llega no importa. Esto es una operación clara: seguro=true.
 - "pg" PAGO DE STAKE o MEMBRESÍA VIP: un cliente paga $20 de stake de pago o $50 de membresía VIP.
 - "no" si no es una transacción.
-Cuentas oficiales del dueño (6 dic 2026): pichincha = Banco Pichincha ahorros 2217027021, titular JOHAN MACAO; guayaquil = Banco Guayaquil ahorros 0063393334, titular Celso Johan Macao Herrera; produbanco = ProduBanco ahorros 20009425568, titular Yandry Marcelo Zambrano. Si ves uno de esos números de cuenta o titulares, ese es el banco del dueño; esos titulares NUNCA son el cliente.
+Cuentas del dueño QUE SE USAN (las únicas; cualquier otra cuenta es de otra persona) (6 dic 2026): pichincha = Banco Pichincha ahorros 2217027021, titular JOHAN MACAO; guayaquil = Banco Guayaquil ahorros 0063393334, titular Celso Johan Macao Herrera; produbanco = ProduBanco ahorros 20009425568, titular Yandry Marcelo Zambrano. Si ves uno de esos números de cuenta o titulares, ese es el banco del dueño; esos titulares NUNCA son el cliente.
 Bancos posibles (id): pichincha, guayaquil, pacifico, produbanco. Es el banco DEL DUEÑO donde entra o sale el dinero (en una recarga, el banco destino de la transferencia del cliente; en un retiro, el banco desde el que el dueño paga). Si no se ve, null.
 Casa (id): masparley, ecuabet, onexbet. Si no se ve, "masparley".
-Hoy es ${hoy}. Responde SOLO un JSON: {"op":"rc|rt|cs|mr|mt|cm|pg|no","monto":numero|null,"banco":"id"|null,"casa":"id","referencia":"texto"|null,"fecha":"AAAA-MM-DD"|null,"cliente":"nombre"|null,"telefono":"numero"|null,"seguro":true|false,"varias":true|false,"duda":"texto"|null}
+Hoy es ${hoy}. Responde SOLO con el JSON, sin explicación antes ni después, en una sola línea: {"op":"rc|rt|cs|mr|mt|cm|pg|no","monto":numero|null,"banco":"id"|null,"casa":"id","referencia":"texto"|null,"fecha":"AAAA-MM-DD"|null,"cliente":"nombre"|null,"telefono":"numero"|null,"seguro":true|false,"varias":true|false,"duda":"texto"|null}
 - monto: el valor de la operación tal cual se ve (no inventes). referencia: número de comprobante/transacción tal cual. cliente: nombre del cliente (el del chat o el titular que paga/recibe), no el del dueño (Alberto Zambrano y Yandry Zambrano son el dueño); en cs y cm pon el nombre del agente que le vende/paga. telefono: el número de celular del CLIENTE si se ve (ej. arriba en el chat de WhatsApp o Telegram), tal cual; null si no se ve. No pongas el número del dueño. seguro: false si NO entiendes bien qué pasó o dudas de la operación; en "duda" explica en una frase corta y simple qué no entiendes. varias: true si en la captura hay MÁS DE UNA transacción distinta (en ese caso pon la más reciente y explica en "duda").${texto ? `\nEl dueño escribió junto a la captura: "${String(texto).slice(0, 200)}" — si dice la operación, el monto o el banco, eso MANDA sobre lo que veas.` : ''}`;
   let err = 'no respondió';
   for (const modelo of MODELOS()) {
     try {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: modelo, max_tokens: 300, system: sistema, messages: [{ role: 'user', content: [
+        body: JSON.stringify({ model: modelo, max_tokens: 1000, system: sistema, messages: [{ role: 'user', content: [
           { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: buf.toString('base64') } },
           { type: 'text', text: 'Lee esta transacción.' }] }] }),
         signal: AbortSignal.timeout(30000)
@@ -74,9 +77,10 @@ Hoy es ${hoy}. Responde SOLO un JSON: {"op":"rc|rt|cs|mr|mt|cm|pg|no","monto":nu
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { err = `error ${r.status}`; continue; }
       const txt = ((j.content || []).find((c) => c.type === 'text') || {}).text || '';
-      const m = /\{[\s\S]*\}/.exec(txt);
-      if (!m) { err = 'respuesta sin datos'; continue; }
-      const o = JSON.parse(m[0]);
+      const i0 = txt.indexOf('{'), i1 = txt.lastIndexOf('}');
+      if (i0 < 0 || i1 <= i0) { err = 'respuesta sin datos'; console.error('Cuadre IA sin JSON (' + modelo + ', ' + (j.stop_reason || '') + '):', txt.slice(0, 300)); continue; }
+      let o;
+      try { o = JSON.parse(txt.slice(i0, i1 + 1)); } catch (e) { err = 'respuesta sin datos'; console.error('Cuadre IA JSON roto (' + modelo + '):', txt.slice(0, 300)); continue; }
       return {
         op: Object.keys(OPS).concat('no').includes(o.op) ? o.op : null,
         monto: Number(o.monto) > 0 ? Math.round(Number(o.monto) * 100) / 100 : null,
@@ -107,7 +111,7 @@ const resumen = (p) => partes(p).map(([c, t]) => `${t === 'in' ? '➕ Entra a' :
 
 function teclado(id, p) {
   const fila1 = Object.keys(OPS).filter((k) => k !== p.op).map((k) => ({ text: OPS[k], callback_data: `cc:${id}:o${k}` }));
-  const filas = [fila1.slice(0, 3), fila1.slice(3)];
+  const filas = [fila1.slice(0, 3), fila1.slice(3, 6), fila1.slice(6)];
   if (necesitaBanco(p.op)) filas.push(BANCOS.filter((b) => b[0] !== p.banco).map((b) => ({ text: '🏦 ' + b[1].replace('Banco ', ''), callback_data: `cc:${id}:b${b[0]}` })));
   filas.push([{ text: '↩️ Deshacer', callback_data: `cc:${id}:x` }]);
   return { inline_keyboard: filas.filter((f) => f.length) };
@@ -235,7 +239,7 @@ async function procesarFoto(m) {
   if (!ia.seguro) { // no entendió bien la situación: no registra nada y te pregunta
     lote.ayuda++;
     const ops = Object.keys(OPS).map((k) => ({ text: OPS[k], callback_data: `cc:${id}:o${k}` }));
-    return decir(`🤔 <b>No entendí bien esta captura</b> ($${p.monto.toFixed(2)}${p.cliente ? ' · ' + H.esc(p.cliente) : ''}).\n${H.esc(ia.duda || (ia.varias ? 'Veo más de una transacción.' : 'No sé qué operación fue.'))}${ia.varias ? '\nSi son varias, mándalas por separado o escribe cuál es junto a la foto.' : ''}\n¿Qué fue? (todavía no registré nada)`, { reply_markup: { inline_keyboard: [ops.slice(0, 3), ops.slice(3, 6), ops.slice(6), [{ text: '↩️ No registrar', callback_data: `cc:${id}:x` }]] } });
+    return decir(`🤔 <b>No entendí bien esta captura</b> ($${p.monto.toFixed(2)}${p.cliente ? ' · ' + H.esc(p.cliente) : ''}).\n${H.esc(ia.duda || (ia.varias ? 'Veo más de una transacción.' : 'No sé qué operación fue.'))}${ia.varias ? '\nSi son varias, mándalas por separado o escribe cuál es junto a la foto.' : ''}\n¿Qué fue? (todavía no registré nada)`, { reply_markup: { inline_keyboard: [ops.slice(0, 3), ops.slice(3, 6), ops.slice(6, 9), [{ text: '↩️ No registrar', callback_data: `cc:${id}:x` }]] } });
   }
   if (necesitaBanco(p.op) && !p.banco) {
     lote.ayuda++;
