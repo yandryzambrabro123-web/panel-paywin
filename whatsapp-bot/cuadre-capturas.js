@@ -145,19 +145,38 @@ async function pedirNumero(ia) {
   await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), parse_mode: 'HTML', text: `${PIDE_NUM}<b>${H.esc(nombre)}</b>\nNo está en Clientes y en la captura no se ve su número. <b>Respóndeme a este mensaje con su número</b> (ej. 0991234567) y lo registro. Si no es cliente, ignóralo.`, reply_markup: { force_reply: true, input_field_placeholder: 'Número de ' + nombre.slice(0, 30) } }).catch(() => {});
 }
 const pidiendo = new Set();
+const PIDE_NOM = '👤 Cliente sin nombre: ';
+// Se ve el NÚMERO pero no el nombre: queda registrado con el número y te pide el nombre por Telegram. Respondes con el nombre.
+async function pedirNombre(tel) {
+  if (pidiendo.has('n' + tel)) return;
+  pidiendo.add('n' + tel);
+  await H.tg('sendMessage', { chat_id: H.TG_ADMIN(), parse_mode: 'HTML', text: `${PIDE_NOM}${tel}\nLo registré en Clientes, pero en la captura no se ve su nombre. <b>Respóndeme a este mensaje con su nombre</b> y lo completo.`, reply_markup: { force_reply: true, input_field_placeholder: 'Nombre del ' + tel } }).catch(() => {});
+}
 
 async function registrarCliente(ia) {
   let d = String(ia.telefono || '').replace(/\D/g, '');
   if (d.startsWith('593')) d = d.slice(3);
   if (d.startsWith('0')) d = d.slice(1);
   if (!/^9\d{8}$/.test(d) || d === DUENO()) { if (!d) await pedirNumero(ia).catch(() => {}); return ''; }
-  let agregado = '';
+  const nombre = String(ia.cliente || '').trim();
+  let agregado = '', sinNombre = false;
   await H.cambiarHoja('Clientes', (filas) => {
-    if (filas.some((f) => String(f.telefono || '').replace(/\D/g, '').slice(-9) === d)) return filas;
     const ahora = new Date().toISOString();
-    agregado = ia.cliente || ('0' + d);
-    return [...filas, { id: H.nuevoId(), nombre: ia.cliente || '', telefono: '0' + d, cedula: '', ciudad: '', telegramId: '', telegramUser: '', tgUserId: '', tgEstado: '', respondio: '', montoMax: 0, ultimaRecarga: '', notas: 'Registrado solo desde una captura del cuadre', origen: 'captura', createdAt: ahora, updatedAt: ahora }];
+    const yaNum = filas.find((f) => String(f.telefono || '').replace(/\D/g, '').slice(-9) === d);
+    if (yaNum) {
+      // Ya está por su número: si le faltaba el nombre y la captura lo trae, se completa.
+      if (!String(yaNum.nombre || '').trim() && nombre.length >= 3) return filas.map((f) => f === yaNum ? { ...f, nombre, updatedAt: ahora } : f);
+      if (!String(yaNum.nombre || '').trim()) sinNombre = true;
+      return filas;
+    }
+    // Estaba registrado solo con el nombre (sin número): se le pone el número, sin duplicarlo.
+    const yaNom = nombre.length >= 3 ? filas.find((f) => !String(f.telefono || '').replace(/\D/g, '') && mismoNombre(f.nombre, nombre)) : null;
+    if (yaNom) { agregado = (yaNom.nombre || nombre) + ' (se completó su número)'; return filas.map((f) => f === yaNom ? { ...f, telefono: '0' + d, updatedAt: ahora } : f); }
+    agregado = nombre || ('0' + d);
+    sinNombre = !nombre;
+    return [...filas, { id: H.nuevoId(), nombre, telefono: '0' + d, cedula: '', ciudad: '', telegramId: '', telegramUser: '', tgUserId: '', tgEstado: '', respondio: '', montoMax: 0, ultimaRecarga: '', notas: 'Registrado solo desde una captura del cuadre', origen: 'captura', createdAt: ahora, updatedAt: ahora }];
   });
+  if (sinNombre) await pedirNombre('0' + d).catch(() => {});
   return agregado;
 }
 // La foto subida desde el panel se pone primero en tu chat del bot, para que cada respuesta quede pegada a su captura.
@@ -266,6 +285,20 @@ function montar(stakes, app, { requireApiKey } = {}) {
       });
       pidiendo.delete(sinTilde(nombre));
       await H.tg('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', reply_to_message_id: m.message_id, text: ya ? `ℹ️ Ese número ya estaba en Clientes como <b>${H.esc(ya.nombre || '0' + d)}</b>. No lo dupliqué.` : `✅ <b>${H.esc(nombre)}</b> registrado en Clientes con el 0${d}.` }).catch(() => {});
+      return;
+    }
+    if (rt && rt.from && rt.from.is_bot && String(rt.text || '').startsWith(PIDE_NOM.trim()) && m.text) {
+      const d = String(rt.text).slice(PIDE_NOM.trim().length).split('\n')[0].replace(/\D/g, '').slice(-9);
+      const nombre = String(m.text).replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (!/^9\d{8}$/.test(d) || nombre.length < 2) { await H.tg('sendMessage', { chat_id: m.chat.id, reply_to_message_id: m.message_id, text: '🤔 No entendí. Respóndeme otra vez al mensaje del cliente solo con su nombre.' }).catch(() => {}); return; }
+      let hecho = false;
+      await H.cambiarHoja('Clientes', (filas) => filas.map((f) => {
+        if (String(f.telefono || '').replace(/\D/g, '').slice(-9) !== d) return f;
+        hecho = true;
+        return { ...f, nombre, updatedAt: new Date().toISOString() };
+      }));
+      pidiendo.delete('n0' + d);
+      await H.tg('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', reply_to_message_id: m.message_id, text: hecho ? `✅ Listo: el 0${d} quedó como <b>${H.esc(nombre)}</b> en Clientes.` : `⚠️ No encontré el 0${d} en Clientes. Regístralo en el panel → Clientes.` }).catch(() => {});
       return;
     }
     const esImagen = (m.photo && m.photo.length) || (m.document && /^image\//.test(String(m.document.mime_type || '')));
