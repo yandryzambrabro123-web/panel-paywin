@@ -852,12 +852,19 @@ Responde SOLO con JSON dentro de <json></json>, sin comentarios: {"cajas":[{"x":
     try {
       const img = body.imagen && body.imagen.base64 ? body.imagen : null;
       if (!img) { res.status(400).json({ error: 'Falta la imagen.' }); return; }
-      const system = 'Recibes una captura con el código de una apuesta (por ejemplo "Tu código es B40WO" con un código de barras). Responde SOLO con el código exactamente como aparece (letras y números, respetando mayúsculas), sin ninguna otra palabra. Fíjate bien en 0 (cero) vs O (letra) y 1 vs I. Si no hay ningún código visible, responde NINGUNO.';
-      const ia = await llamarPay(apiKey, { model: 'claude-sonnet-5', max_tokens: 50, system, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: img.mediaType || 'image/jpeg', data: img.base64 } }, { type: 'text', text: '¿Cuál es el código?' }] }] }, 25000);
-      if (!ia.ok) { res.status(502).json({ error: `No pude leer la captura (IA ${ia.status}).`, codigo: '' }); return; }
-      let codigo = String(ia.texto || '').trim().split(/\s+/).pop().replace(/[^A-Za-z0-9-]/g, '');
+      const system = 'Recibes una captura de una apuesta (por ejemplo con "Tu código es B40WO" y un código de barras, y la cuota). Responde SOLO con un JSON, sin ninguna otra palabra: {"codigo":"B40WO","cuota":"2.41"}. "codigo": el código exactamente como aparece (letras y números, respetando mayúsculas; fíjate bien en 0 (cero) vs O (letra) y 1 vs I); si no hay ninguno visible, "". "cuota": la CUOTA TOTAL de la apuesta ("Cuota total" / odds totales) como número con punto decimal (ej. 2.41); si es una apuesta simple, la cuota de esa selección; si no se ve con claridad, "". No inventes ni calcules la cuota: solo cópiala de la imagen.';
+      const ia = await llamarPay(apiKey, { model: 'claude-sonnet-5', max_tokens: 80, system, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: img.mediaType || 'image/jpeg', data: img.base64 } }, { type: 'text', text: '¿Cuál es el código y la cuota total?' }] }] }, 25000);
+      if (!ia.ok) { res.status(502).json({ error: `No pude leer la captura (IA ${ia.status}).`, codigo: '', cuota: '' }); return; }
+      let codigo = '', cuota = '';
+      const txt = String(ia.texto || '');
+      const m = txt.match(/\{[\s\S]*\}/);
+      if (m) { try { const j = JSON.parse(m[0]); codigo = String(j.codigo || ''); cuota = String(j.cuota || ''); } catch (_) {} }
+      else { codigo = txt.trim().split(/\s+/).pop(); }
+      codigo = codigo.replace(/[^A-Za-z0-9-]/g, '');
       if (/^NINGUNO$/i.test(codigo)) codigo = '';
-      res.status(200).json({ codigo: codigo.slice(0, 30) });
+      const cn = Number(String(cuota).replace(',', '.').replace(/[^0-9.]/g, ''));
+      cuota = (Number.isFinite(cn) && cn >= 1.01 && cn <= 1000) ? cn.toFixed(2) : '';
+      res.status(200).json({ codigo: codigo.slice(0, 30), cuota });
     } catch (e) { console.error('Leer código:', e); res.status(500).json({ error: 'No pude leer el código.', codigo: '' }); }
     return;
   }

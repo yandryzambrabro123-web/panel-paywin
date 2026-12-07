@@ -7532,6 +7532,7 @@ async function submitWinBet(kind, opts){
   const grupos = opts.grupos || getCheckedWinGroups('f-winGroups');
   const code = opts.code !== undefined ? opts.code : (document.getElementById('f-winCode') ? document.getElementById('f-winCode').value.trim() : '');
   winCodigoApuesta = String(code || '').replace(/\s+/g, ' ').trim();
+  winCuotaApuesta = '';
   if(!grupos.length){ alert('Marca a qué grupo va.'); return; }
   if(opts.file) winPendingFile = opts.file;
   if(!winPendingFile){ alert('Sube la captura primero.'); return; }
@@ -7559,6 +7560,7 @@ async function submitWinBet(kind, opts){
         const rc = await fetch('/api/win-redactar', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ modo:'leer_codigo', imagen:{ base64, mediaType } }) });
         const jc = await rc.json().catch(()=>({}));
         leido = String((jc && jc.codigo) || '').trim();
+        winCuotaApuesta = String((jc && jc.cuota) || '').trim();
       }catch(e){ console.error('Leer código:', e); }
       if(!leido) alert('No pude leer el código de la captura: el copy saldrá como "CÓDIGO ✅". Puedes corregirlo en el texto antes de mandar.');
       winCodigoApuesta = leido;
@@ -7948,6 +7950,7 @@ function winCorregirTel(texto){
     return d === WIN_TELEFONO ? m : WIN_TELEFONO;
   });
 }
+let winCuotaApuesta = ''; // la cuota total leída de la captura de la apuesta gratis (va en la 3ª línea)
 let winCodigoApuesta = ''; // el "Código" escrito en el formulario de la apuesta (va en la 2ª línea de la apuesta gratis)
 function winAsegurarCTA(texto, kind, grupos){
   let t = winCorregirTel(texto);
@@ -7957,7 +7960,7 @@ function winAsegurarCTA(texto, kind, grupos){
     const key = winKeyGanadaDeGrupos(lista) || ((winPreset && WIN_TITULO_NUEVA[winPreset.tipo]) ? winPreset.tipo : '');
     // 6 dic 2026: la apuesta gratis va SOLO con "APUESTA GRATIS" y abajo los 2 links (canal de stakes + Más Parley). Nada más.
     // 2ª línea: "CÓDIGO: <lo que pusiste en Código> ✅" (si lo dejas vacío: "CÓDIGO ✅").
-    if(key === 'freeBets') return winMayusculas(winAsegurarMasparley(winNegrita('APUESTA GRATIS') + '\n' + (winCodigoApuesta ? `CÓDIGO: ${winCodigoApuesta} ✅` : 'CÓDIGO ✅')));
+    if(key === 'freeBets') return winMayusculas(winAsegurarMasparley(winNegrita('APUESTA GRATIS') + '\n' + (winCodigoApuesta ? `CÓDIGO: ${winCodigoApuesta} ✅` : 'CÓDIGO ✅') + (winCuotaApuesta ? `\nCUOTA: ${winCuotaApuesta} 💰` : '')));
     t = winTituloNuevaTexto(t, key);
   }
   else if(kind === 'ganada'){ const k = winKeyGanadaDeGrupos(lista); if(k) t = winTituloGanadaTexto(t, k); }
@@ -11219,7 +11222,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '6 dic, difusion de stakes';
+const PANEL_VERSION = '7 dic, 10:55';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
