@@ -4,7 +4,8 @@
 let H = null;
 let cache = { at: 0, activo: '', bloqueados: [] };
 let ultimoAviso = 0;
-const normal = (t) => String(t || '').replace(/\D/g, '').replace(/^593/, '0');
+// La hoja guarda el número como cifra y se come el 0 inicial (0981234567 -> 981234567): se le vuelve a poner.
+const normal = (t) => { let d = String(t || '').replace(/\D/g, '').replace(/^593/, '0'); if (/^9\d{8}$/.test(d)) d = '0' + d; return d; };
 const valido = (n) => /^09\d{8}$/.test(n);
 
 function montar(stakes) { H = stakes; }

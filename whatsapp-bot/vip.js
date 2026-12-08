@@ -42,7 +42,8 @@ let TELEFONO_AGENCIA = '0963966434';
 async function refrescarTelefonoAgencia() {
   try {
     const f = (await H.leerHoja('WinNumeros')).find((x) => String(x.estado) === 'activo');
-    const n = f ? String(f.numero || '').replace(/\D/g, '').replace(/^593/, '0') : '';
+    let n = f ? String(f.numero || '').replace(/\D/g, '').replace(/^593/, '0') : '';
+    if (/^9\d{8}$/.test(n)) n = '0' + n; // la hoja se come el 0 inicial
     if (/^09\d{8}$/.test(n)) TELEFONO_AGENCIA = n;
   } catch (e) { /* se queda con el último */ }
 }

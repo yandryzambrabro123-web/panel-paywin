@@ -6,14 +6,16 @@ const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbx63BsywQP0fTOhb
 const NUMERO_POR_DEFECTO = '0963966434';
 
 let cache = { at: 0, valor: '' };
+// La hoja guarda el número como cifra y se come el 0 inicial (0981234567 -> 981234567): se le vuelve a poner.
+const normTel = (t) => { let d = String(t || '').replace(/\D/g, '').replace(/^593/, '0'); if (/^9\d{8}$/.test(d)) d = '0' + d; return d; };
 async function numeroVigente() {
   if (Date.now() - cache.at < 20000) return cache.valor;
   try {
     const r = await fetch(`${SHEETS_API_URL}?sheet=WinNumeros&_=${Date.now()}&t=${encodeURIComponent(process.env.SHEETS_TOKEN || '')}`);
     const j = await r.json();
     if (Array.isArray(j.data)) {
-      const f = j.data.find((x) => String(x.estado) === 'activo' && /^09\d{8}$/.test(String(x.numero || '').replace(/\D/g, '').replace(/^593/, '0')));
-      cache = { at: Date.now(), valor: f ? String(f.numero).replace(/\D/g, '').replace(/^593/, '0') : '' };
+      const f = j.data.find((x) => String(x.estado) === 'activo' && /^09\d{8}$/.test(normTel(x.numero)));
+      cache = { at: Date.now(), valor: f ? normTel(f.numero) : '' };
     }
   } catch (e) { /* se queda con el último conocido */ }
   return cache.valor;
