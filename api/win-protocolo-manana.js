@@ -231,6 +231,31 @@ module.exports = async function handler(req, res) {
     return;
   }
 
+  // 13 dic 2026: botón "Publicidad del sorteo" del panel. { sorteo:'ver' } devuelve el texto listo (con el número en uso)
+  // para mandarlo a clientes uno por uno; { sorteo:'grupos', jids:[...] } lo manda YA a esos grupos (no cuenta para el protocolo).
+  const bodyS = (req.method === 'POST' && req.body) ? (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body) : {};
+  if (bodyS.sorteo) {
+    try {
+      const step = PROTOCOLO_STEPS.find((s) => norm(s.nombre) === 'protocolo sorteo ecuazino');
+      if (bodyS.sorteo === 'ver') {
+        const vigente = await numeroVigente();
+        if (!/^09\d{8}$/.test(vigente || '') || vigente === NUMERO_PERSONAL) throw new Error('No hay un número de la agencia en uso (Win -> Números).');
+        const texto = corregirTelefono(conPie(TEXTO_FIJO[norm(step.nombre)]().split('{NUMERO}').join(vigente), vigente), vigente);
+        res.status(200).json({ ok: true, texto, imagen: IMAGEN_FIJA[norm(step.nombre)] });
+        return;
+      }
+      const jids = (Array.isArray(bodyS.jids) ? bodyS.jids : []).map(String).filter((j) => /@g\.us$/.test(j));
+      if (!jids.length) { res.status(400).json({ ok: false, error: 'Elige al menos un grupo.' }); return; }
+      const enviados = [], fallidos = [];
+      for (const jid of jids) {
+        try { await enviarPaso(step, new Map(), botUrl, botKey, jid); enviados.push(jid); }
+        catch (e) { fallidos.push({ jid, error: e.message }); }
+      }
+      res.status(200).json({ ok: fallidos.length === 0, enviados, fallidos, error: fallidos.length ? fallidos[0].error : undefined });
+    } catch (e) { res.status(200).json({ ok: false, error: e.message }); }
+    return;
+  }
+
   // Pedido de un solo paso suelto (ej: "manda ya la de buenos días"): viene en el body del POST.
   let soloPaso = '', forzar = false, prueba = false;
   if (req.method === 'POST' && req.body) {

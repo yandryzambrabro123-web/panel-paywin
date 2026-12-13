@@ -3808,8 +3808,9 @@ function renderWin(){
           <div class="wv3-group">
             <div class="wv3-gt"><span>Comunidad</span></div>
             <div class="wv3-tiles">
-              ${tile('winQuickProtocoloBtn', 'sol', 'Protocolo de la mañana', 'Buenos días, recargas y sé agente')}
+              ${tile('winQuickProtocoloBtn', 'sol', 'Protocolo de la mañana', 'Buenos días, recargas, sé agente y sorteo')}
               ${tile('winQuickProtocoloPruebaBtn', 'sol', 'Probar protocolo', 'Una pieza a tu WhatsApp o a una comunidad')}
+              ${tile('winQuickSorteoBtn', 'trofeo', 'Publicidad del sorteo', 'Sorteo ECUAZINO a grupos y clientes')}
               ${tile('winQuickPartidosBtn', 'difusion', 'Publicidad del día', 'Partidos del día para los grupos')}
               ${tile('winQuickFlyersBtn', 'imagen', 'Flyers de la semana', 'Armar y mandar los flyers')}
               ${tile('winQuickMensajeBtn', 'difusion', 'Mensaje a la comunidad', 'Texto o imagen a los grupos')}
@@ -3836,7 +3837,7 @@ function renderWin(){
   };
   document.getElementById('winPowerOffBtn').onclick = ()=>{ stopWinListening(); actualizarPower(); };
   document.getElementById('winQuickProtocoloBtn').onclick = async ()=>{
-    if(!confirm('¿Mandar ahora todo el protocolo de la mañana (buenos días, recargas y retiros y sé agente) a los grupos? Esto es REAL: les llega a las comunidades. Si lo mandas ahora, el automático de las 8 a. m. de hoy ya NO lo repite.')) return;
+    if(!confirm('¿Mandar ahora todo el protocolo de la mañana (buenos días, recargas y retiros, sé agente y sorteo ECUAZINO) a los grupos? Esto es REAL: les llega a las comunidades. Si lo mandas ahora, el automático de las 8 a. m. de hoy ya NO lo repite.')) return;
     const btn = document.getElementById('winQuickProtocoloBtn'); const txt = btn.querySelector('span').textContent;
     btn.disabled = true; btn.querySelector('span').textContent = 'Mandando...';
     try{
@@ -3888,6 +3889,7 @@ function renderWin(){
       }catch(e){ console.error(e); alert('No se pudo mandar la prueba: ' + e.message); b.disabled = false; b.textContent = 'Mandar prueba'; }
     };
   };
+  document.getElementById('winQuickSorteoBtn').onclick = ()=>{ playWinSfx('action'); openSorteoModal(); };
   document.getElementById('winQuickMensajeBtn').onclick = ()=>{ playWinSfx('action'); openWinMensajeForm(); };
   document.getElementById('winQuickStakeBtn').onclick = ()=>{ playWinSfx('action'); openStakePagoUploadModal(); };
   if(document.getElementById('winQuickApuestaVipBtn')) document.getElementById('winQuickApuestaVipBtn').onclick = ()=>{ playWinSfx('action'); openWinBetForm('nueva_apuesta', ['VIP'], WIN_FIJO.vip); };
@@ -5068,6 +5070,70 @@ async function submitWinDifusionManual(listaId, contactos){
   }finally{
     if(btn){ btn.disabled = false; btn.textContent = `Armar mensajes para los ${contactos.length}`; }
   }
+}
+
+// 13 dic 2026: "Publicidad del sorteo" (MEGA SORTEO ECUAZINO). Grupos: lo manda el bot directo. Clientes: uno por uno
+// desde tu WhatsApp (abrir chat con el texto listo + "Foto + texto"), porque la difusión directa por el bot causaba bloqueos.
+async function openSorteoModal(){
+  openModal(`<h3>🎁 Publicidad del sorteo</h3><div class="empty">Cargando la publicidad...</div>`);
+  let pub;
+  try{
+    const res = await fetch('/api/win-protocolo-manana', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ sorteo:'ver' }) });
+    pub = await res.json().catch(()=>({}));
+    if(!res.ok || !pub.ok) throw new Error(pub.error || 'No pude cargar la publicidad.');
+  }catch(e){ openModal(`<h3>🎁 Publicidad del sorteo</h3><div class="empty">${e.message}</div><div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Cerrar</button></div>`); return; }
+  const grupos = WIN_GROUPS.filter(g=>g.jid);
+  const esc = (s)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  openModal(`
+    <h3>🎁 Publicidad del sorteo</h3>
+    <div style="display:flex; gap:12px; align-items:flex-start; margin-bottom:12px;">
+      <img src="${pub.imagen}" style="width:90px; border-radius:8px; border:1px solid var(--border);">
+      <div style="flex:1; font-size:12px; color:var(--muted); white-space:pre-wrap; max-height:160px; overflow:auto; border:1px solid var(--border); border-radius:8px; padding:8px;">${esc(pub.texto)}</div>
+    </div>
+    <div class="field"><label>📣 Mandar a grupos (el bot lo manda ya)</label>
+      ${grupos.map((g,i)=>`<label style="display:flex; align-items:center; gap:8px; padding:4px 0; font-size:13px; cursor:pointer;"><input type="checkbox" class="sorteoGrupo" value="${g.jid}" data-nombre="${g.nombre}" ${/gratis/i.test(g.nombre)?'checked':''}> ${g.nombre}</label>`).join('')}
+      <button class="btn" id="sorteoGruposBtn" style="width:100%; margin-top:8px;">Mandar a los grupos marcados</button>
+    </div>
+    <div class="field" style="margin-top:14px;"><label>👥 Mandar a clientes (uno por uno, desde tu WhatsApp)</label>
+      <select id="sorteoLista">${WIN_DIFUSION_LISTAS.map(l=>`<option value="${l.id}">${l.nombre} (${getDifusionContactos(l.id).length})</option>`).join('')}</select>
+      <button class="btn secondary" id="sorteoClientesBtn" style="width:100%; margin-top:8px;">Ver clientes de esta lista</button>
+    </div>
+    <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Cerrar</button></div>`);
+  document.getElementById('sorteoGruposBtn').onclick = async ()=>{
+    const marcados = [...document.querySelectorAll('.sorteoGrupo:checked')];
+    if(!marcados.length){ alert('Marca al menos un grupo.'); return; }
+    const nombres = marcados.map(x=>x.dataset.nombre).join(', ');
+    if(!confirm(`Esto le llega DE VERDAD a: ${nombres}. ¿Mandar la publicidad del sorteo?`)) return;
+    const b = document.getElementById('sorteoGruposBtn'); b.disabled = true; b.textContent = 'Mandando...';
+    try{
+      const res = await fetch('/api/win-protocolo-manana', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ sorteo:'grupos', jids: marcados.map(x=>x.value) }) });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok || !data.ok) throw new Error(data.error || 'No se pudo mandar.');
+      alert(`Listo: mandé la publicidad del sorteo a ${nombres}.`);
+    }catch(e){ console.error(e); alert('No se pudo mandar a los grupos: ' + e.message); }
+    finally{ b.disabled = false; b.textContent = 'Mandar a los grupos marcados'; }
+  };
+  document.getElementById('sorteoClientesBtn').onclick = async ()=>{
+    const listaId = document.getElementById('sorteoLista').value;
+    const contactos = getDifusionContactos(listaId);
+    if(!contactos.length){ alert('Esa lista no tiene clientes con teléfono.'); return; }
+    let fotoFile = null;
+    try{ const blob = await (await fetch(pub.imagen)).blob(); fotoFile = new File([blob], 'sorteo-ecuazino.jpg', { type: 'image/jpeg' }); }catch(e){ console.error(e); }
+    const puedeCompartir = !!(fotoFile && navigator.canShare && navigator.canShare({ files: [fotoFile] }));
+    openModal(`
+      <h3>🎁 Sorteo -- ${winDifusionListaNombre(listaId)}</h3>
+      <div style="font-size:12.5px; color:var(--muted); margin-bottom:12px;">${puedeCompartir ? 'Toca "📤 Foto + texto" y elige el chat del cliente: le llega la imagen con el copy.' : 'Toca "Abrir chat": se abre WhatsApp con el copy escrito. La imagen guárdala una vez (💾) y adjúntala en cada chat.'} Marca "✓" para no perder el hilo.</div>
+      <a class="btn secondary small" href="${pub.imagen}" download="sorteo-ecuazino.jpg" style="margin-bottom:10px; display:inline-block;">💾 Guardar imagen</a>
+      ${contactos.map((c,i)=>{ const num = waNumberFromPhone(c.telefono); return `<div id="sorteoRow-${i}" style="display:flex; align-items:center; gap:8px; padding:9px 0; border-top:1px solid var(--border);">
+        <div style="flex:1; min-width:0;"><div style="font-size:13.5px; font-weight:600;">${esc(c.nombre || '(sin nombre)')}</div><div style="font-size:12px; color:var(--muted);">${esc(c.telefono)}</div></div>
+        ${puedeCompartir ? `<button class="btn small" data-sorteo-share="${i}">📤 Foto + texto</button>` : ''}
+        ${num ? `<a class="btn ${puedeCompartir ? 'secondary ' : ''}small" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(pub.texto)}">Abrir chat →</a>` : ''}
+        <button class="btn secondary small" data-sorteo-done="${i}">✓</button></div>`; }).join('')}
+      <div class="modal-actions"><button class="btn secondary" id="sorteoVolverBtn">Volver</button><button class="btn secondary" onclick="closeModal()">Listo, cerrar</button></div>`);
+    document.getElementById('sorteoVolverBtn').onclick = openSorteoModal;
+    document.querySelectorAll('[data-sorteo-share]').forEach(b=>b.onclick = ()=>{ navigator.share({ files: [fotoFile], text: pub.texto }).catch(()=>{}); });
+    document.querySelectorAll('[data-sorteo-done]').forEach(b=>b.onclick = ()=>{ const r = document.getElementById('sorteoRow-' + b.dataset.sorteoDone); if(r) r.style.opacity = '0.4'; b.textContent = 'Enviado ✓'; b.disabled = true; });
+  };
 }
 
 async function handleMandarProtocoloManana(){
