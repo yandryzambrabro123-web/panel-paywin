@@ -28,6 +28,8 @@ const { autorizar } = require('./_auth');
 // del protocolo) hasta que la guardes con ese nombre exacto.
 
 const { numeroVigente, corregirTelefono } = require('./_numero');
+// 13 dic 2026: el 0963966434 es el número PERSONAL de Yandry: NUNCA va en las publicaciones.
+const NUMERO_PERSONAL = '0963966434';
 const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbx63BsywQP0fTOhbzMCcoJ5jDjp1lgsaGjLMkGI47SVAfemVMuMnggWd_k-ubqzmBEMlA/exec';
 const TEMPLATES_SHEET = 'WinPlantillas';
 const DEDUPE_SHEET = 'WinProtocoloManana';
@@ -45,7 +47,8 @@ const VIP_JID = '120363411532196622@g.us';
 const PROTOCOLO_STEPS = [
   { nombre: 'protocolo buenos días', destinos: GRATIS_JIDS },
   { nombre: 'protocolo recargas y retiros', destinos: GRATIS_JIDS },
-  { nombre: 'protocolo se agente', destinos: GRATIS_JIDS }
+  { nombre: 'protocolo se agente', destinos: GRATIS_JIDS },
+  { nombre: 'protocolo sorteo ecuazino', destinos: GRATIS_JIDS } // 13 dic 2026: MEGA SORTEO apertura ECUAZINO (hasta el 24-dic)
 ];
 
 const norm = s => (s || '').toLowerCase().trim();
@@ -136,12 +139,21 @@ async function enviarAlBot(botUrl, botKey, grupoId, texto, imagenBase64, imagenU
   if (!res.ok || !data.ok) throw new Error(data.error || 'El bot de WhatsApp no pudo mandar el mensaje.');
 }
 
-const MASPARLEY_LINK = 'https://mas1x2.com/JoinPlatform/PAYWIN';
-// Aviso corto de Masparley al final de cada pieza del protocolo (no se repite si el texto ya lo trae).
-function conMasparley(texto) {
-  const t = String(texto || '').trim();
-  if (!t || t.includes('mas1x2.com/JoinPlatform/PAYWIN')) return t;
-  return `${t}\n\n📢 Canal de anuncios de *STAKES* 👉 ${STAKES_LINK}\n🔴 Crea tu cuenta de *Más Parley* 👉 ${MASPARLEY_LINK}`;
+// 13 dic 2026: se quitó el link de Más Parley. Ahora el pie de TODAS las piezas lleva: canal de STAKES,
+// el MEGA SORTEO de ECUAZINO (24-dic-2026) y el número en uso.
+// >>> Cuando Yandry tenga el link de referidos de ECUAZINO, ponlo aquí y vuelve a subir: <<<
+const SORTEO_LINK = '';
+const lineaSorteo = () => `🎁 Participa por el *SORTEO de $150 en premios*, una botella de *Buchanan's* y un *paquete de streaming* para ver partidos, películas y series. Regístrate en *ECUAZINO* y recarga desde *$5* 👉 ${SORTEO_LINK || '*¡link muy pronto!* 🔥'}`;
+const lineaRegistro = () => SORTEO_LINK ? `🔗 Regístrate aquí 👉 ${SORTEO_LINK}` : '🔗 Link de registro 👉 *¡MUY PRONTO!* Quédate pendiente 👀';
+// Pie corto al final de cada pieza: quita links viejos (Más Parley / stakes / sorteo) y vuelve a poner el pie nuevo.
+function conPie(texto, numero) {
+  let t = String(texto || '').split('\n').filter((l) => !/JoinPlatform|CZtEJjh9WWA3OFbEZgfUf4|SORTEO de \$150/.test(l)).join('\n').trim();
+  if (!t) return t;
+  const pie = [`📢 Canal de anuncios de *STAKES* 👉 ${STAKES_LINK}`];
+  if (!/MEGA SORTEO/.test(t)) pie.push(lineaSorteo());
+  const n = String(numero || '');
+  if (/^09\d{8}$/.test(n) && n !== NUMERO_PERSONAL && !t.replace(/\D/g, '').includes(n.replace(/\D/g, '').slice(-9))) pie.push(`📲 Escríbenos: *${n}*`);
+  return `${t}\n\n${pie.join('\n')}`;
 }
 
 // Imágenes FIJAS de piezas del protocolo: si un paso está aquí, sale esta foto (el texto sigue siendo el de la publicidad guardada).
@@ -149,43 +161,58 @@ function conMasparley(texto) {
 const IMAGEN_FIJA = {
   'protocolo buenos días': 'https://panel-paywin.vercel.app/protocolo-buenos-dias.jpg',
   'protocolo recargas y retiros': 'https://panel-paywin.vercel.app/protocolo-recargas-retiros.jpg',
-  'protocolo se agente': 'https://panel-paywin.vercel.app/protocolo-se-agente.jpg'
+  'protocolo se agente': 'https://panel-paywin.vercel.app/protocolo-se-agente.jpg',
+  'protocolo sorteo ecuazino': 'https://panel-paywin.vercel.app/protocolo-sorteo-ecuazino.jpg'
 };
 // Textos FIJOS (cortos, con el link de Más Parley). El número se cambia solo por el que esté "en uso" en Win -> Números.
-// Comunidad de stakes (grupo de WhatsApp nuevo, 6 dic 2026): va en las 3 piezas junto al registro de Más Parley.
+// Comunidad de stakes (grupo de WhatsApp nuevo, 6 dic 2026): va en el pie de todas las piezas.
 const STAKES_LINK = 'https://chat.whatsapp.com/CZtEJjh9WWA3OFbEZgfUf4';
 const TEXTO_FIJO = {
   'protocolo buenos días': `☀️ *¡Buenos días, comunidad PAYWIN!*
 Arrancamos el día con todo 💪 Recarga, juega y retira con nosotros, rápido y seguro.
 
-📲 Recargas y retiros: *0963966434*
-📢 Canal de anuncios de *STAKES* 👉 ${STAKES_LINK}
-🔴 Crea tu cuenta de *Más Parley* 👉 ${MASPARLEY_LINK}`,
+📲 Recargas y retiros: *{NUMERO}*`,
   'protocolo recargas y retiros': `💰 *RECARGAS Y RETIROS CON PAYWIN*
 Recarga desde *$1* y retira desde *$5* en *Más 1x2, Ecuabet y Ecuazino*. Escríbenos y te atendemos directo ⚡
 
-📲 *0963966434*
-📢 Canal de anuncios de *STAKES* 👉 ${STAKES_LINK}
-🔴 Crea tu cuenta de *Más Parley* 👉 ${MASPARLEY_LINK}`,
+📲 *{NUMERO}*`,
   'protocolo se agente': `🏆 *DEJA DE SER SOLO UN JUGADOR*
 Sé agente de *Más Parley* con PAYWIN: administra tu propia plataforma, ten tus propios clientes y genera ingresos con cada recarga y retiro.
 
-📲 Escríbeme y crea tu agencia: *0963966434*
-📢 Canal de anuncios de *STAKES* 👉 ${STAKES_LINK}
-🔴 Crea tu cuenta de *Más Parley* 👉 ${MASPARLEY_LINK}`
+📲 Escríbeme y crea tu agencia: *{NUMERO}*`,
+  'protocolo sorteo ecuazino': () => `🎁 *MEGA SORTEO PAYWIN x ECUAZINO* 🎁
+Celebramos la *GRAN APERTURA de ECUAZINO* y los premios son para nuestra comunidad 🔥
+
+🥇 *$150 en recarga* para tu cuenta
+🥈 Botella de *Buchanan's*
+🥉 *Paquete de streaming por 3 meses* (Netflix, HBO Max, Disney+ y Prime Video) para ver partidos, películas y series 📺
+
+✅ *¿CÓMO PARTICIPAR?*
+1️⃣ Regístrate en ECUAZINO con nuestro link
+2️⃣ Haz una recarga desde *$5*
+3️⃣ Envíanos la captura de tu registro y recarga
+${lineaRegistro()}
+📅 Sorteo: *24 de diciembre de 2026*
+👥 Participan jugadores y agentes
+
+📲 Dudas: *{NUMERO}*`
 };
 
 // PRUEBA: manda las piezas SOLO al WhatsApp del dueño (no a los grupos) y no marca nada como mandado.
 const PRUEBA_JID = () => String(process.env.PROTOCOLO_PRUEBA_JID || '593963966434@s.whatsapp.net');
 async function enviarPaso(step, templates, botUrl, botKey, soloA) {
-  const fijo = TEXTO_FIJO[norm(step.nombre)];
+  const f0 = TEXTO_FIJO[norm(step.nombre)];
+  const fijo = typeof f0 === 'function' ? f0() : f0;
   const tpl = fijo ? { texto: fijo } : templates.get(norm(step.nombre));
   if (!tpl) return false; // todavía no se guardó esa publicidad -- se salta sin tumbar el resto
   // "imageUrl" es la foto en buena calidad guardada en Vercel Blob (publicidades nuevas);
   // "base64" queda de respaldo solo para publicidades guardadas ANTES de este cambio.
   const vigente = await numeroVigente();
+  // Sin número en uso (Win -> Números) NO se manda: nunca sale el número personal ni uno viejo.
+  if (!/^09\d{8}$/.test(vigente || '') || vigente === NUMERO_PERSONAL) throw new Error('No hay un número de la agencia en uso (Win -> Números). No mando para no publicar tu número personal.');
+  if (tpl.texto) tpl.texto = String(tpl.texto).split('{NUMERO}').join(vigente);
   for (const jid of (soloA ? [soloA] : step.destinos)) {
-    await enviarAlBot(botUrl, botKey, jid, conMasparley(corregirTelefono(tpl.texto || '', vigente)), IMAGEN_FIJA[norm(step.nombre)] ? '' : (tpl.imageUrl ? '' : (tpl.base64 || '')), IMAGEN_FIJA[norm(step.nombre)] || tpl.imageUrl || '', IMAGEN_FIJA[norm(step.nombre)] ? 'image/jpeg' : (tpl.mediaType || 'image/jpeg'), !!soloA);
+    await enviarAlBot(botUrl, botKey, jid, corregirTelefono(conPie(tpl.texto || '', vigente), vigente), IMAGEN_FIJA[norm(step.nombre)] ? '' : (tpl.imageUrl ? '' : (tpl.base64 || '')), IMAGEN_FIJA[norm(step.nombre)] || tpl.imageUrl || '', IMAGEN_FIJA[norm(step.nombre)] ? 'image/jpeg' : (tpl.mediaType || 'image/jpeg'), !!soloA);
   }
   return true;
 }
@@ -258,7 +285,7 @@ module.exports = async function handler(req, res) {
       }
       sentSteps.add(norm(step.nombre)); horas[norm(step.nombre)] = horaEc();
       await setDedupeState(today, sentSteps, horas);
-      if (sentSteps.size === PROTOCOLO_STEPS.length) await agregarNovedad('protocolo', 'Protocolo de la mañana completo', 'Ya salieron las 3 piezas del día (buenos días, recargas y retiros, sé agente).');
+      if (sentSteps.size === PROTOCOLO_STEPS.length) await agregarNovedad('protocolo', 'Protocolo de la mañana completo', 'Ya salieron las 4 piezas del día (buenos días, recargas y retiros, sé agente, sorteo ECUAZINO).');
       res.status(200).json({ ok: true, skipped: false, paso: step.nombre });
       return;
     }
@@ -298,7 +325,7 @@ module.exports = async function handler(req, res) {
 
     await setDedupeState(today, sentSteps, horas);
     if (sentSteps.size === PROTOCOLO_STEPS.length && enviadosAhora.length) {
-      await agregarNovedad('protocolo', 'Protocolo de la mañana enviado', 'Salieron las 3 piezas del día: buenos días, recargas y retiros, sé agente.');
+      await agregarNovedad('protocolo', 'Protocolo de la mañana enviado', 'Salieron las 4 piezas del día: buenos días, recargas y retiros, sé agente, sorteo ECUAZINO.');
     } else if (fallidos.length || missing.length) {
       const partes = [];
       if (enviadosAhora.length) partes.push('Enviado: ' + enviadosAhora.join(', '));

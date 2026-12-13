@@ -3863,7 +3863,8 @@ function renderWin(){
         <option value="protocolo buenos días">☀️ Buenos días</option>
         <option value="protocolo recargas y retiros">💰 Recargas y retiros</option>
         <option value="protocolo se agente">🏆 Sé agente</option>
-        <option value="">Las 3</option></select></div>
+        <option value="protocolo sorteo ecuazino">🎁 Sorteo ECUAZINO</option>
+        <option value="">Las 4</option></select></div>
       <div class="field"><label>¿A dónde?</label><select id="ppDestino">
         <option value="yo">Solo a mi WhatsApp</option>
         <option value="gratis1">Comunidad Gratis 1</option>
@@ -5089,7 +5090,8 @@ async function handleMandarProtocoloManana(){
 const WIN_PASO_PROTOCOLO_NOMBRES = {
   buenos_dias: 'protocolo buenos días',
   recargas_retiros: 'protocolo recargas y retiros',
-  se_agente: 'protocolo se agente'
+  se_agente: 'protocolo se agente',
+  sorteo_ecuazino: 'protocolo sorteo ecuazino'
 };
 async function handleMandarPasoProtocoloManana(input){
   const nombre = WIN_PASO_PROTOCOLO_NOMBRES[(input && input.paso) || ''];
@@ -7925,7 +7927,8 @@ async function openWinGanadasAyerModal(){
 // El número va en WIN_TELEFONO. Win redacta el CTA adaptado a lo que se publica (ver "telefono"
 // en api/win-redactar.js) y, por si el texto sale sin él (o lo editas), aquí se agrega uno
 // estándar al final. No aplica a los regalitos ni a los mensajes de difusión uno a uno.
-let WIN_TELEFONO = (()=>{ try{ const v = localStorage.getItem('winNumeroActivo'); return /^09\d{8}$/.test(v||'') ? v : '0963966434'; }catch(e){ return '0963966434'; } })();
+// 13 dic 2026: el 0963966434 es el número PERSONAL de Yandry: nunca de respaldo. Sin número en uso cargado, no se pone número.
+let WIN_TELEFONO = (()=>{ try{ const v = localStorage.getItem('winNumeroActivo'); return (/^09\d{8}$/.test(v||'') && v !== '0963966434') ? v : ''; }catch(e){ return ''; } })();
 // Si el texto va SOLO a grupos VIP, no lleva CTA ("entra al VIP", teléfono): ya están dentro.
 const winSoloVip = (g)=>{ const l = Array.isArray(g) ? g : String(g||'').split(','); const n = l.map(x=>String(x).trim()).filter(Boolean); return n.length > 0 && n.every(x=>/vip/i.test(x)); };
 const winTelPara = (g)=> (winSoloVip(g) || (Array.isArray(g) && g.length && g.every(winEsCanal))) ? '' : WIN_TELEFONO;
@@ -7940,14 +7943,21 @@ const WIN_CTA_POR_TIPO = {
 };
 const WIN_MASPARLEY_LINK = 'https://mas1x2.com/JoinPlatform/PAYWIN';
 const WIN_STAKES_LINK = 'https://chat.whatsapp.com/CZtEJjh9WWA3OFbEZgfUf4';
-// Pie corto (6 dic 2026): comunidad de stakes + registro de Más Parley, al final de todos los textos.
+// 13 dic 2026: se quitó el link de Más Parley. Pie de TODOS los textos: canal de STAKES + MEGA SORTEO ECUAZINO + número en uso.
+// >>> Cuando Yandry tenga el link de referidos de ECUAZINO, ponlo aquí (y también en api/win-protocolo-manana.js): <<<
+const WIN_SORTEO_LINK = '';
 function winAsegurarMasparley(texto){
-  const t = String(texto || '').trim();
-  if(!t || t.includes('mas1x2.com/JoinPlatform/PAYWIN')) return t;
-  return `${t}\n\n📢 Canal de anuncios de *STAKES* 👉 ${WIN_STAKES_LINK}\n🔴 Crea tu cuenta de *Más Parley* 👉 ${WIN_MASPARLEY_LINK}`;
+  let t = String(texto || '').split('\n').filter(l=>!/JoinPlatform|CZtEJjh9WWA3OFbEZgfUf4|SORTEO de \$150/i.test(l)).join('\n').trim();
+  if(!t) return t;
+  const pie = [`📢 Canal de anuncios de *STAKES* 👉 ${WIN_STAKES_LINK}`];
+  if(!/MEGA SORTEO/i.test(t)) pie.push(`🎁 Participa por el *SORTEO de $150 en premios*, una botella de *Buchanan's* y un *paquete de streaming* para ver partidos, películas y series. Regístrate en *ECUAZINO* y recarga desde *$5* 👉 ${WIN_SORTEO_LINK || '*¡link muy pronto!* 🔥'}`);
+  const n = String(WIN_TELEFONO || '').trim();
+  if(/^09\d{8}$/.test(n) && n !== '0963966434' && !t.replace(/\D/g,'').includes(n.replace(/\D/g,'').slice(-9))) pie.push(`📲 Escríbenos: *${n}*`);
+  return `${t}\n\n${pie.join('\n')}`;
 }
 // Cualquier otro celular ecuatoriano que aparezca en el texto se cambia por el número activo.
 function winCorregirTel(texto){
+  if(!/^09\d{8}$/.test(WIN_TELEFONO || '')) return String(texto || ''); // sin número en uso: no se toca
   return String(texto || '').replace(/(?:\+?593[\s-]?|0)9(?:[\s-]?\d){8}/g, (m)=>{
     const d = m.replace(/\D/g, '').replace(/^593/, '0');
     return d === WIN_TELEFONO ? m : WIN_TELEFONO;

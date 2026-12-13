@@ -3,7 +3,7 @@
 // Si la hoja no se puede leer se usa el ÚLTIMO número leído; si nunca se pudo leer o no hay ninguno activo, el texto NO se toca
 // (así nunca se mete un número viejo o bloqueado por error). El bot vuelve a corregir todo justo antes de mandar.
 const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbx63BsywQP0fTOhbzMCcoJ5jDjp1lgsaGjLMkGI47SVAfemVMuMnggWd_k-ubqzmBEMlA/exec';
-const NUMERO_POR_DEFECTO = '0963966434';
+const NUMERO_POR_DEFECTO = ''; // 13 dic 2026: sin respaldo (el 0963966434 es el personal de Yandry)
 
 let cache = { at: 0, valor: '' };
 // La hoja guarda el número como cifra y se come el 0 inicial (0981234567 -> 981234567): se le vuelve a poner.

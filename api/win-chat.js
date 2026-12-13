@@ -119,8 +119,8 @@ const TOOLS = [
       properties: {
         paso: {
           type: 'string',
-          enum: ['buenos_dias', 'recargas_retiros', 'se_agente'],
-          description: 'Qué pieza mandar: buenos_dias, recargas_retiros o se_agente (sé agente de Más Parley).'
+          enum: ['buenos_dias', 'recargas_retiros', 'se_agente', 'sorteo_ecuazino'],
+          description: 'Qué pieza mandar: buenos_dias, recargas_retiros, se_agente (sé agente de Más Parley) o sorteo_ecuazino (MEGA SORTEO apertura ECUAZINO).'
         }
       },
       required: ['paso']
