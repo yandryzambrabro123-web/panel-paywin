@@ -5078,6 +5078,7 @@ async function submitWinDifusionManual(listaId, contactos){
 // Registras al participante (nombre, ID de la casa, teléfono). El panel le da un código único (PW-001, PW-002...), lo guarda
 // en la hoja "Sorteo" y arma la imagen 4x5 del boleto para mandársela por WhatsApp.
 const SORTEO_FECHA = '24 DE DICIEMBRE DE 2026';
+const SORTEO_LINK = 'https://panel-paywin-production.up.railway.app/sorteo';
 const sorEsc = (s)=>String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function sorSiguienteCodigo(){
   const usados = new Set((state.sorteo||[]).map(x=>String(x.codigo).toUpperCase()));
@@ -5094,6 +5095,11 @@ function renderSorteo(){
   const q = (state.sorBusca || '').toLowerCase().trim();
   document.getElementById('main').innerHTML = `
     <div class="toolbar"><div><div class="page-title">Sorteo</div><div class="page-sub" id="sorCuenta"></div></div></div>
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-title">Link para que se registren solos</div>
+      <div style="font-size:12.5px; color:var(--muted); margin:6px 0 10px;">La persona pone su nombre, ID y teléfono, recibe su código y su boleto al instante, y a ti te llega el registro a Telegram con el boleto y un botón para escribirle por WhatsApp.</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;"><input id="sorLink" type="text" readonly value="${SORTEO_LINK}" style="flex:1; min-width:200px;"><button class="btn" id="sorCopiarBtn">Copiar link</button></div>
+    </div>
     <div class="card">
       <div class="card-title">Agregar participante</div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-top:8px;">
@@ -5150,6 +5156,11 @@ function renderSorteo(){
     openSorteoBoleto(nuevo.id);
   };
   document.getElementById('sorAgregarBtn').onclick = agregar;
+  document.getElementById('sorCopiarBtn').onclick = async ()=>{
+    const inp = document.getElementById('sorLink');
+    try{ await navigator.clipboard.writeText(inp.value); }catch(e){ inp.select(); document.execCommand('copy'); }
+    const bt = document.getElementById('sorCopiarBtn'); bt.textContent = '✓ Copiado'; setTimeout(()=>{ bt.textContent = 'Copiar link'; }, 1800);
+  };
   ['sorNombre','sorId','sorTel','sorCodigo'].forEach(id=>document.getElementById(id).onkeydown = (e)=>{ if(e.key === 'Enter') agregar(); });
 }
 function sorFit(g, texto, peso, tam, ancho){ while(tam > 14){ g.font = `${peso} ${tam}px Poppins, Inter, sans-serif`; if(g.measureText(texto).width <= ancho) break; tam -= 2; } }
@@ -11461,7 +11472,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '15 dic, 08:50';
+const PANEL_VERSION = '15 dic, 09:20';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){

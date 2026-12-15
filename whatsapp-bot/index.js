@@ -174,6 +174,7 @@ const PAGINA_CERRADA = `<!doctype html><html lang="es"><head><meta charset="utf-
 ['/vip/registro', '/regalito/registro'].forEach((r) => app.post(r, (req, res) => res.status(410).json({ error: 'Este registro ya no está disponible. Ahora todos los picks son gratis.' })));
 const stakes = require('./stakes');
 stakes.montar(app); // registro público del Stake de pago + aprobación por Telegram
+require('./sorteo').montar(app, stakes); // MEGA SORTEO: registro público (/sorteo), código + boleto y aviso por Telegram
 // Registro público del VIP + salida automática de los vencidos (todo por Telegram).
 const vipMod = require('./vip');
 vipMod.montar(app, stakes, { requireApiKey });
