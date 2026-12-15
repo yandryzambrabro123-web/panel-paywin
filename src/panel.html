@@ -1062,6 +1062,7 @@
     <div class="nav-item" data-view="inbox" title="Mensajes por mandar a mano" style="display:none;"><span class="nav-icon" data-ico="bandeja"></span><span class="nav-label">Por mandar</span><span class="nav-alert" id="navAlert-inbox" style="display:none;"></span></div>
     <div class="nav-item" data-view="clientes" title="Clientes"><span class="nav-icon" data-ico="miembros"></span><span class="nav-label">Clientes</span></div>
     <div class="nav-item" data-view="numeros" title="Números de WhatsApp"><span class="nav-icon" data-ico="numeros"></span><span class="nav-label">Números</span></div>
+    <div class="nav-item" data-view="sorteo" title="Sorteo"><span class="nav-icon" data-ico="sorteo"></span><span class="nav-label">Sorteo</span></div>
     <div class="nav-item" data-view="agencias" title="Agencias"><span class="nav-icon" data-ico="agencias"></span><span class="nav-label">Agencias</span></div>
     <div class="nav-item" data-view="freeBets" title="Gratis"><span class="nav-icon" data-ico="gratis"></span><span class="nav-label">Gratis</span></div>
     <div class="nav-item" data-view="stakes" title="Stakes"><span class="nav-icon" data-ico="stakes"></span><span class="nav-label">Stakes</span></div>
@@ -1158,7 +1159,7 @@ function maskPhone(phone){
   if(digits.length <= 2) return '*'.repeat(digits.length);
   return '*'.repeat(digits.length-2) + digits.slice(-2);
 }
-const SHEET_NAMES = { vips: 'VIPs', freeBets: 'ApuestasGratis', vipBets: 'ApuestasVIP', liveBets: 'ApuestasLive', stakes: 'Stakes', stakeSales: 'VentaStakes', stakeSections: 'SeccionesStakes', gifts: 'Regalitos', financeMovements: 'CuadreMovimientos', winOutbox: 'WinBandeja', winReminders: 'WinRecordatorios', winMemory: 'WinMemoria', winTemplates: 'WinPlantillas', winDifusion: 'WinDifusion', winGanadas: 'WinGanadasGuardadas', payReservadas: 'PayReservadas', clientes: 'Clientes', agencias: 'Agencias', agenciaComisiones: 'AgenciaComisiones' };
+const SHEET_NAMES = { vips: 'VIPs', freeBets: 'ApuestasGratis', vipBets: 'ApuestasVIP', liveBets: 'ApuestasLive', stakes: 'Stakes', stakeSales: 'VentaStakes', stakeSections: 'SeccionesStakes', gifts: 'Regalitos', financeMovements: 'CuadreMovimientos', winOutbox: 'WinBandeja', winReminders: 'WinRecordatorios', winMemory: 'WinMemoria', winTemplates: 'WinPlantillas', winDifusion: 'WinDifusion', winGanadas: 'WinGanadasGuardadas', payReservadas: 'PayReservadas', clientes: 'Clientes', agencias: 'Agencias', agenciaComisiones: 'AgenciaComisiones', sorteo: 'Sorteo' };
 
 // ---------- Corte del panel (25-oct-2026, 7:20am Ecuador) ----------
 // El panel NO muestra lo que se registró antes de este momento en estas listas (miembros VIP,
@@ -1201,7 +1202,7 @@ const FINANCE_DAILY_NOTE_PREFIX = 'Saldo inicial del día';
 const FINANCE_LATEST_BASE = {};
 
 let state = {
-  vips: [], freeBets: [], vipBets: [], liveBets: [], stakes: [], stakeSales: [], stakeSections: [], gifts: [], financeMovements: [], winOutbox: [], novedades: [], winReminders: [], winMemory: [], winTemplates: [], winDifusion: [], winGanadas: [], payReservadas: [], clientes: [], agencias: [], agenciaComisiones: [], vipSearch: {}, stakeSectionId: '', failedKeys: [], financeAccountFilter: '',
+  vips: [], freeBets: [], vipBets: [], liveBets: [], stakes: [], stakeSales: [], stakeSections: [], gifts: [], financeMovements: [], winOutbox: [], novedades: [], winReminders: [], winMemory: [], winTemplates: [], winDifusion: [], winGanadas: [], payReservadas: [], clientes: [], agencias: [], agenciaComisiones: [], sorteo: [], vipSearch: {}, stakeSectionId: '', failedKeys: [], financeAccountFilter: '',
   view: 'dashboard', loaded: false, syncError: false, role: 'admin',
   filters: { vips:{from:'',to:''}, freeBets:{from:'',to:''}, vipBets:{from:'',to:''}, liveBets:{from:'',to:''}, stakes:{from:'',to:''}, gifts:{from:'',to:''}, financeMovements:{from:'',to:''} }
 };
@@ -1265,6 +1266,9 @@ function coerceRow(key, row){
   }
   if(key === 'winGanadas'){
     return { id:String(row.id||''), date:String(row.date||'').slice(0,10), caption:String(row.caption||''), imageUrl:String(row.imageUrl||''), grupos:String(row.grupos||''), status:row.status||'pendiente', publishedAt:String(row.publishedAt||'') };
+  }
+  if(key === 'sorteo'){
+    return { id:String(row.id||''), nombre:String(row.nombre||''), jugadorId:String(row.jugadorId||''), telefono:String(row.telefono||''), codigo:String(row.codigo||''), enviado: row.enviado===true||row.enviado==='true', createdAt:String(row.createdAt||'') };
   }
   if(key === 'agencias'){
     return { id:String(row.id||''), nombre:String(row.nombre||''), codigo:String(row.codigo||''), propietario:String(row.propietario||''), telefono:String(row.telefono||''), casa:(String(row.casa||'Los dos')==='Casino'?'Ecuazino':String(row.casa||'Los dos')), notas:String(row.notas||''), createdAt:String(row.createdAt||''), updatedAt:String(row.updatedAt||'') };
@@ -1594,6 +1598,7 @@ const NAV_ICON_PATHS = {
   ventas:'<path d="M3.5 4.5h2.4l2 10h9.6l2-7.5H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/>',
   regalitos:'<rect x="3.5" y="9" width="17" height="11" rx="2"/><path d="M12 9v11M3.5 13.5h17"/><path d="M12 9c-2.6 0-4.6-1-4.6-2.9a1.9 1.9 0 0 1 3.5-.9C11.7 6.3 12 9 12 9zm0 0c2.6 0 4.6-1 4.6-2.9a1.9 1.9 0 0 0-3.5-.9C12.3 6.3 12 9 12 9z"/>',
   cuadre:'<path d="M3.5 9.5L12 4l8.5 5.5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17"/>',
+  sorteo:'<path d="M4 9a2 2 0 0 0 0 6v2.5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V15a2 2 0 0 1 0-6V6.5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1z"/><path d="M14 5.5v13" stroke-dasharray="2 2.2"/>',
   agencias:'<path d="M3.5 20.5h17M6 20.5V8l6-4 6 4v12.5"/><path d="M9.5 10.5h1M13.5 10.5h1M9.5 14h1M13.5 14h1M10.5 20.5v-3h3v3"/>',
   numeros:'<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3M9.5 5.5h5"/>',
   salir:'<path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 8l4 4-4 4M19 12H9"/>',
@@ -5067,6 +5072,146 @@ async function submitWinDifusionManual(listaId, contactos){
   }finally{
     if(btn){ btn.disabled = false; btn.textContent = `Armar mensajes para los ${contactos.length}`; }
   }
+}
+
+// ---------- Sección SORTEO (15 dic 2026) ----------
+// Registras al participante (nombre, ID de la casa, teléfono). El panel le da un código único (PW-001, PW-002...), lo guarda
+// en la hoja "Sorteo" y arma la imagen 4x5 del boleto para mandársela por WhatsApp.
+const SORTEO_FECHA = '24 DE DICIEMBRE DE 2026';
+const sorEsc = (s)=>String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function sorSiguienteCodigo(){
+  const usados = new Set((state.sorteo||[]).map(x=>String(x.codigo).toUpperCase()));
+  let max = 0; usados.forEach(c=>{ const m = /^PW-(\d+)$/.exec(c); if(m) max = Math.max(max, Number(m[1])); });
+  let n = max + 1, c;
+  do{ c = 'PW-' + String(n).padStart(3, '0'); n++; }while(usados.has(c));
+  return c;
+}
+function sorMensaje(x){
+  return `¡Hola ${String(x.nombre||'').trim().split(/\s+/)[0] || ''}! 🎉 Ya estás participando en el *MEGA SORTEO · Gran Apertura ECUAZINO*.\n\n🎟️ Tu código es: *${x.codigo}*\n\nGuarda este código: con él participas en el sorteo del *${SORTEO_FECHA.charAt(0) + SORTEO_FECHA.slice(1).toLowerCase()}* por $150 en recarga, una botella de Buchanan's y un paquete premium de streaming. ¡Mucha suerte! 🍀\n\n— PayWin`;
+}
+function renderSorteo(){
+  const lista = (state.sorteo||[]).slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+  const q = (state.sorBusca || '').toLowerCase().trim();
+  document.getElementById('main').innerHTML = `
+    <div class="toolbar"><div><div class="page-title">Sorteo</div><div class="page-sub" id="sorCuenta"></div></div></div>
+    <div class="card">
+      <div class="card-title">Agregar participante</div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-top:8px;">
+        <div class="field"><label>Nombre del jugador</label><input id="sorNombre" type="text" autocomplete="off"></div>
+        <div class="field"><label>ID del jugador</label><input id="sorId" type="text" inputmode="numeric" autocomplete="off"></div>
+        <div class="field"><label>Teléfono (WhatsApp)</label><input id="sorTel" type="tel" placeholder="09XXXXXXXX" autocomplete="off"></div>
+        <div class="field"><label>Código</label><input id="sorCodigo" type="text" value="${sorSiguienteCodigo()}" autocomplete="off"></div>
+      </div>
+      <button class="btn" id="sorAgregarBtn" style="width:100%; margin-top:6px;">Agregar y generar imagen</button>
+    </div>
+    <div class="card" style="margin-top:14px;">
+      <div class="field"><label>Buscar</label><input id="sorBusca" type="text" placeholder="Nombre, ID, teléfono o código" value="${sorEsc(state.sorBusca || '')}"></div>
+      <div id="sorLista"></div>
+    </div>`;
+  const pintar = ()=>{
+    const qq = (state.sorBusca || '').toLowerCase().trim();
+    const vis = lista.filter(x=>!qq || [x.nombre, x.jugadorId, x.telefono, x.codigo].some(v=>String(v||'').toLowerCase().includes(qq)));
+    document.getElementById('sorCuenta').textContent = `${lista.length} participante${lista.length === 1 ? '' : 's'} · sorteo el ${SORTEO_FECHA.toLowerCase()}`;
+    document.getElementById('sorLista').innerHTML = !vis.length ? '<div class="empty">Aún no hay participantes.</div>' : vis.map(x=>`
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--border);">
+        <div style="flex:1; min-width:180px;"><b>${sorEsc(x.nombre)}</b> ${x.enviado ? '<span style="color:#4ade80; font-size:12px;">✓ enviado</span>' : ''}
+          <div style="font-size:12px; color:var(--muted);">ID ${sorEsc(x.jugadorId || '-')} · ${sorEsc(x.telefono || 'sin teléfono')}</div></div>
+        <div class="mono" style="font-size:18px; font-weight:800; color:var(--gold, #E2B84B);">${sorEsc(x.codigo)}</div>
+        <button class="btn small" data-sor-img="${x.id}">🖼 Imagen</button>
+        <button class="btn secondary small" data-sor-del="${x.id}" title="Borrar">✕</button>
+      </div>`).join('');
+    document.querySelectorAll('[data-sor-img]').forEach(b=>b.onclick = ()=>openSorteoBoleto(b.dataset.sorImg));
+    document.querySelectorAll('[data-sor-del]').forEach(b=>b.onclick = async ()=>{
+      const x = state.sorteo.find(v=>v.id === b.dataset.sorDel); if(!x) return;
+      if(!confirm(`¿Borrar a ${x.nombre} (${x.codigo}) del sorteo? Su código dejará de existir.`)) return;
+      state.sorteo = state.sorteo.filter(v=>v.id !== x.id);
+      await persist('sorteo', { deletedIds:[x.id] }); renderSorteo();
+    });
+  };
+  pintar();
+  document.getElementById('sorBusca').oninput = (e)=>{ state.sorBusca = e.target.value; pintar(); };
+  const agregar = async ()=>{
+    const nombre = document.getElementById('sorNombre').value.trim().replace(/\s+/g,' ');
+    const jugadorId = document.getElementById('sorId').value.trim();
+    const telefono = document.getElementById('sorTel').value.trim();
+    const codigo = document.getElementById('sorCodigo').value.trim().toUpperCase().replace(/\s+/g,'');
+    if(!nombre){ alert('Escribe el nombre del jugador.'); return; }
+    if(!jugadorId){ alert('Escribe el ID del jugador.'); return; }
+    if(!telefono){ alert('Escribe el teléfono para poder mandarle el código.'); return; }
+    if(!codigo){ alert('El código no puede quedar vacío.'); return; }
+    if(state.sorteo.some(x=>String(x.codigo).toUpperCase() === codigo)){ alert(`El código ${codigo} ya lo tiene otra persona.`); return; }
+    const igual = state.sorteo.find(x=>x.jugadorId === jugadorId);
+    if(igual && !confirm(`Ese ID ya está registrado: ${igual.nombre} (${igual.codigo}). ¿Agregar otro código igual?`)) return;
+    const nuevo = { id: uid(), nombre, jugadorId, telefono, codigo, enviado:false, createdAt: new Date().toISOString() };
+    state.sorteo.push(nuevo);
+    const btn = document.getElementById('sorAgregarBtn'); btn.disabled = true; btn.textContent = 'Guardando...';
+    await persist('sorteo');
+    renderSorteo();
+    openSorteoBoleto(nuevo.id);
+  };
+  document.getElementById('sorAgregarBtn').onclick = agregar;
+  ['sorNombre','sorId','sorTel','sorCodigo'].forEach(id=>document.getElementById(id).onkeydown = (e)=>{ if(e.key === 'Enter') agregar(); });
+}
+function sorFit(g, texto, peso, tam, ancho){ while(tam > 14){ g.font = `${peso} ${tam}px Poppins, Inter, sans-serif`; if(g.measureText(texto).width <= ancho) break; tam -= 2; } }
+function sorDibujarBoleto(x, logoImg){
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0b0904'; g.fillRect(0,0,W,H);
+  const gl = g.createRadialGradient(W/2, 180, 40, W/2, 180, 700); gl.addColorStop(0,'rgba(120,88,22,.75)'); gl.addColorStop(1,'rgba(11,9,4,0)');
+  g.fillStyle = gl; g.fillRect(0,0,W,H);
+  g.strokeStyle = 'rgba(160,122,44,.9)'; g.lineWidth = 2; g.strokeRect(28,28,W-56,H-56);
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  if(logoImg){ g.save(); g.beginPath(); g.arc(W/2, 150, 105, 0, Math.PI*2); g.clip(); g.drawImage(logoImg, W/2-105, 45, 210, 210); g.restore(); }
+  g.fillStyle = '#E2B84B'; g.font = '700 64px Poppins, Inter, sans-serif'; g.fillText('MEGA SORTEO', W/2, 340);
+  g.fillStyle = '#F8E7A8'; g.font = '500 32px Poppins, Inter, sans-serif'; g.fillText('GRAN APERTURA ECUAZINO', W/2, 392);
+  g.fillStyle = '#F8E7A8'; g.font = '700 46px Poppins, Inter, sans-serif'; g.fillText('¡YA ESTÁS PARTICIPANDO!', W/2, 500);
+  // boleto con el código
+  g.fillStyle = '#18130a'; g.beginPath(); g.roundRect(90, 545, W-180, 330, 34); g.fill();
+  g.strokeStyle = '#E2B84B'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#d6c8a0'; g.font = '600 30px Poppins, Inter, sans-serif'; g.fillText('TU CÓDIGO', W/2, 606);
+  g.fillStyle = '#E2B84B'; sorFit(g, x.codigo, 700, 190, W-260); g.fillText(x.codigo, W/2, 770);
+  g.fillStyle = '#d6c8a0'; g.font = '500 28px Poppins, Inter, sans-serif'; g.fillText('guarda esta imagen: es tu boleto', W/2, 836);
+  // jugador
+  g.fillStyle = '#F8E7A8'; sorFit(g, x.nombre, 700, 50, W-160); g.fillText(x.nombre, W/2, 950);
+  g.fillStyle = '#d6c8a0'; g.font = '500 32px Poppins, Inter, sans-serif'; g.fillText('ID ' + x.jugadorId, W/2, 998);
+  // premios
+  g.fillStyle = '#E2B84B'; g.font = '700 34px Poppins, Inter, sans-serif'; g.fillText('PREMIOS', W/2, 1078);
+  g.fillStyle = '#F8E7A8'; g.font = '500 30px Poppins, Inter, sans-serif';
+  g.fillText('$150 en recarga · Botella de Buchanan\'s', W/2, 1124);
+  g.fillText('Paquete premium de streaming (3 meses)', W/2, 1166);
+  g.fillStyle = '#E2B84B'; g.beginPath(); g.roundRect(90, 1204, W-180, 92, 24); g.fill();
+  g.fillStyle = '#0b0904'; sorFit(g, 'SORTEO: ' + SORTEO_FECHA, 700, 42, W-220); g.fillText('SORTEO: ' + SORTEO_FECHA, W/2, 1266);
+  return c;
+}
+async function sorBoletoBlob(x){
+  const logo = await new Promise(ok=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = ()=>ok(null); i.src = '/logo-paywin.png'; });
+  try{ await document.fonts.load('700 40px Poppins'); }catch(e){}
+  const cv = sorDibujarBoleto(x, logo);
+  return await new Promise(ok=>cv.toBlob(ok, 'image/jpeg', 0.92));
+}
+async function openSorteoBoleto(id){
+  const x = (state.sorteo||[]).find(v=>v.id === id); if(!x) return;
+  openModal(`<h3>Boleto ${sorEsc(x.codigo)}</h3><div class="empty">Armando la imagen…</div>`);
+  const blob = await sorBoletoBlob(x);
+  const url = URL.createObjectURL(blob);
+  const archivo = new File([blob], `sorteo-${x.codigo}.jpg`, { type:'image/jpeg' });
+  const puedeCompartir = !!(navigator.canShare && navigator.canShare({ files:[archivo] }));
+  const num = waNumberFromPhone(x.telefono);
+  const msg = sorMensaje(x);
+  openModal(`
+    <h3>Boleto ${sorEsc(x.codigo)} · ${sorEsc(x.nombre)}</h3>
+    <img src="${url}" style="width:100%; max-height:52vh; object-fit:contain; border-radius:10px; border:1px solid var(--border);">
+    <div style="font-size:12.5px; color:var(--muted); margin:10px 0;">WhatsApp no deja adjuntar la imagen desde un link: usa «Foto + texto» (celular) o guarda la imagen y mándala en el chat que se abre.</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      ${puedeCompartir ? '<button class="btn" id="sorShareBtn">📤 Foto + texto</button>' : ''}
+      <a class="btn secondary" href="${url}" download="${sorEsc(archivo.name)}">💾 Guardar imagen</a>
+      ${num ? `<a class="btn secondary" id="sorWaBtn" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 Abrir WhatsApp de ${sorEsc(String(x.nombre).split(' ')[0])}</a>` : '<span style="color:#ffcf7a; font-size:12.5px;">Sin teléfono válido para WhatsApp</span>'}
+    </div>
+    <div class="modal-actions"><button class="btn secondary" id="sorEnviadoBtn">${x.enviado ? '✓ Ya marcado como enviado' : 'Marcar como enviado'}</button><button class="btn secondary" onclick="closeModal()">Cerrar</button></div>`);
+  const marcar = async ()=>{ if(x.enviado) return; x.enviado = true; await persist('sorteo'); if(state.view === 'sorteo') renderSorteo(); };
+  const sb = document.getElementById('sorShareBtn'); if(sb) sb.onclick = ()=>{ navigator.share({ files:[archivo], text: msg }).then(marcar).catch(()=>{}); };
+  const wa = document.getElementById('sorWaBtn'); if(wa) wa.addEventListener('click', ()=>{ setTimeout(()=>{ if(!x.enviado && confirm('¿Ya le mandaste el boleto a ' + x.nombre + '? Lo marco como enviado.')) marcar(); }, 1500); });
+  document.getElementById('sorEnviadoBtn').onclick = async ()=>{ if(x.enviado) return; await marcar(); document.getElementById('sorEnviadoBtn').textContent = '✓ Marcado como enviado'; };
 }
 
 // 13 dic 2026: "Publicidad del sorteo" (MEGA SORTEO ECUAZINO). Grupos: lo manda el bot directo. Clientes: uno por uno
@@ -11232,6 +11377,7 @@ function render(){
   else if(state.view==='ganadas') renderWinGanadas();
   else if(state.view==='clientes') (privadoAbierto() ? renderClientes() : renderCandado());
   else if(state.view==='numeros') renderNumeros();
+  else if(state.view==='sorteo') renderSorteo();
   else if(state.view==='agencias') (privadoAbierto() ? renderAgencias() : renderCandado());
   else if(state.view==='vips') renderVipGroup('vips', 'Miembros VIP');
   else if(state.view==='freeBets') renderPicks('freeBets', 'Apuestas Gratis');
@@ -11315,7 +11461,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#9aa3b2; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '14 dic, 20:30';
+const PANEL_VERSION = '15 dic, 08:50';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
