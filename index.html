@@ -8622,7 +8622,12 @@ function openWinCaptionConfirm(kind, grupos, caption, thumb, sendImage, redactCt
 function openWinMensajeForm(){
   openModal(`
     <h3>Mensaje a la comunidad</h3>
-    <div style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">Cuéntame qué quieres decirles, con tus palabras. Win lo redacta (sin links ni números) y tú lo revisas antes de mandarlo.</div>
+    <div style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">Cuéntame qué quieres decirles, con tus palabras. Win lo redacta (sin links ni números) y tú lo revisas antes de mandarlo. Si quieres, súbele una imagen y se manda junto con el texto.</div>
+    <div id="winDropzone" style="border:2px dashed var(--border); border-radius:10px; padding:16px; text-align:center; cursor:pointer; margin-bottom:12px;">
+      <div style="font-size:13px; color:var(--muted);">📎 Imagen (opcional): toca, arrastra o pega</div>
+      <div id="winDropPreview"></div>
+    </div>
+    <input id="winFileInput" type="file" accept="image/*" style="display:none;">
     <div class="field"><label>¿Qué quieres comunicar?</label><textarea id="f-winMensaje" rows="4" placeholder="Ej: hoy no hay stake por mantenimiento, mañana volvemos con todo"></textarea>
       <button class="btn secondary" type="button" id="winMensajeMicBtn" style="width:100%; margin-top:8px;">🎤 Hablar (toca para grabar, toca otra vez para terminar)</button></div>
     <div class="field"><label>¿A qué comunidades?</label>${winGroupPickerHTML('f-winMensajeGroups', ['Gratis 1','Gratis 2','Gratis 3'], WIN_CANALES_GANADA)}</div>
@@ -8632,17 +8637,29 @@ function openWinMensajeForm(){
     </div>
   `);
   document.getElementById('winMensajeMicBtn').onclick = (e)=>winDictarEnCampo('f-winMensaje', e.currentTarget);
+  wireWinDropzone();
   document.getElementById('winMensajeGenBtn').onclick = async ()=>{
     const nota = document.getElementById('f-winMensaje').value.trim();
     const grupos = getCheckedWinGroups('f-winMensajeGroups');
-    if(!nota){ alert('Escribe qué quieres comunicar.'); return; }
+    const archivo = winPendingFile;
+    if(!nota && !archivo){ alert('Escribe qué quieres comunicar o sube una imagen.'); return; }
     if(!grupos.length){ alert('Marca al menos una comunidad.'); return; }
-    openModal(`<h3>Redactando...</h3><div style="text-align:center; padding:30px 0; color:var(--muted); font-size:13.5px;">Esto toma unos segundos.</div>`);
+    openModal(`<h3>${nota ? 'Redactando...' : 'Preparando...'}</h3><div style="text-align:center; padding:30px 0; color:var(--muted); font-size:13.5px;">Esto toma unos segundos.</div>`);
     try{
-      const res = await fetch('/api/win-redactar', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ kind:'mensaje', destino: grupos.join(', '), code: nota }) });
-      const r = await res.json().catch(()=>({}));
-      if(!res.ok || !r.caption) throw new Error(r.error || 'sin texto');
-      openWinCaptionConfirm('mensaje', grupos, r.caption, '', null, { kind:'mensaje', destino: grupos.join(', '), code: nota }, openWinMensajeForm);
+      let sendImage = null, thumb = '';
+      if(archivo){
+        const comp = await fileToCompressedImage(archivo);
+        sendImage = { base64: comp.base64, mediaType: comp.mediaType };
+        thumb = (await fileToThumbnail(archivo).catch(()=>'')) || comp.previewUrl || '';
+      }
+      let caption = '';
+      if(nota){
+        const res = await fetch('/api/win-redactar', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ kind:'mensaje', destino: grupos.join(', '), code: nota }) });
+        const r = await res.json().catch(()=>({}));
+        if(!res.ok || !r.caption) throw new Error(r.error || 'sin texto');
+        caption = r.caption;
+      }
+      openWinCaptionConfirm('mensaje', grupos, caption, thumb, sendImage, nota ? { kind:'mensaje', destino: grupos.join(', '), code: nota } : null, openWinMensajeForm);
     }catch(e){
       console.error(e); alert('No se pudo redactar el mensaje. Intenta de nuevo.'); openWinMensajeForm();
     }
@@ -11301,7 +11318,7 @@ if(localStorage.getItem('panelVipAuth') === 'true'){
 <div id="panelVersion" style="position:fixed; left:8px; bottom:4px; font-size:10px; color:#b2aa99; opacity:.5; z-index:5; pointer-events:none;"></div>
 <script>
 // Si el navegador dejó guardada una copia vieja del panel, se detecta y se recarga sola la versión nueva.
-const PANEL_VERSION = '7 dic, 10:55';
+const PANEL_VERSION = '14 dic, 20:30';
 (function(){
   const el = document.getElementById('panelVersion'); if(el) el.textContent = 'versión ' + PANEL_VERSION;
   async function revisar(){
