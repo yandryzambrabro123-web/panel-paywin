@@ -985,10 +985,9 @@ Debes devolver EXACTAMENTE ${n} versiones DIFERENTES del mismo mensaje -- mismo 
     if (dests.length && dests.every((x) => /vip/i.test(x))) {
       systemPrompt += `\n\nIMPORTANTE: este texto va SOLO a miembros que YA están dentro del grupo VIP. NO incluyas ningún llamado a la acción, NO invites a entrar, unirse, escribir o pagar por el VIP, y NO pongas teléfono. Solo da la información (pick, cuota, ganada, etc.) en tono directo de equipo.`;
     }
-    if (kind === 'nueva_apuesta' || kind === 'ganada') {
-      systemPrompt += `\n\nIMPORTANTE: NO escribas ningún llamado a la acción ni teléfono: el sistema lo agrega solo al final.`;
-    } else if (telefono && kind !== 'regalito' && kind !== 'mensaje' && kind !== 'difusion_preview') {
-      systemPrompt += `\n\nIMPORTANTE: termina el texto con una línea breve de llamado a la acción (CTA), adaptada a lo que se está publicando (apuesta nueva, ganada, testimonio, partidos, etc.), que incluya SIEMPRE este número de teléfono tal cual: ${telefono}. Una sola línea, con un emoji.`;
+    // 17 dic 2026: el ÚNICO llamado a la acción de todo texto es la línea de registro con el link de Ecuazino; la agrega el panel.
+    if (kind !== 'mensaje' && kind !== 'difusion_preview') {
+      systemPrompt += `\n\nIMPORTANTE: NO escribas ningún llamado a la acción, ni teléfono, ni links, ni invites a escribir, recargar o unirse: el sistema agrega solo al final una línea con el link de registro. Termina el texto con el contenido.`;
     }
 
     const userContent = [];
