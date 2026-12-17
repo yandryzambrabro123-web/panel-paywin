@@ -147,11 +147,15 @@ const lineaSorteo = () => `🎁 Regístrate y participa en el *SORTEO* 👉 ${SO
 const lineaRegistro = () => SORTEO_LINK ? `🔗 Regístrate aquí 👉 ${SORTEO_LINK}` : '🔗 Link de registro 👉 *¡MUY PRONTO!* Quédate pendiente 👀';
 // Pie corto al final de cada pieza: quita links viejos (Más Parley / stakes / sorteo) y vuelve a poner el pie nuevo.
 function conPie(texto, numero) {
-  // 17 dic 2026: el pie es SOLO el registro (línea corta + link de Ecuazino).
-  let t = String(texto || '').split('\n').filter((l) => !/JoinPlatform|CZtEJjh9WWA3OFbEZgfUf4|SORTEO de \$150|ecuazino\.com\/register|Escríbenos/i.test(l)).join('\n').trim();
+  // 17 dic 2026: pie = registro al SORTEO (Ecuazino) + canal de STAKES + número de ATC (el número en uso).
+  let t = String(texto || '').split('\n').filter((l) => !/JoinPlatform|CZtEJjh9WWA3OFbEZgfUf4|SORTEO de \$150|ecuazino\.com\/register|Escríbenos|ATENCI[OÓ]N AL CLIENTE:|\bATC\b/i.test(l)).join('\n').trim();
   if (!t) return t;
-  if (/MEGA SORTEO/.test(t)) return t;
-  return `${t}\n\n${lineaSorteo()}`;
+  const pie = [];
+  if (!/MEGA SORTEO/.test(t)) pie.push(lineaSorteo());
+  pie.push(`📢 Canal de *STAKES* 👉 ${STAKES_LINK}`);
+  const n = String(numero || '');
+  if (/^09\d{8}$/.test(n) && n !== NUMERO_PERSONAL && !t.replace(/\D/g,'').includes(n.slice(-9))) pie.push(`📲 *ATC:* ${n}`);
+  return `${t}\n\n${pie.join('\n')}`;
 }
 
 // Imágenes FIJAS de piezas del protocolo: si un paso está aquí, sale esta foto (el texto sigue siendo el de la publicidad guardada).
