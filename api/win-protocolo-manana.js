@@ -142,18 +142,16 @@ async function enviarAlBot(botUrl, botKey, grupoId, texto, imagenBase64, imagenU
 // 13 dic 2026: se quitó el link de Más Parley. Ahora el pie de TODAS las piezas lleva: canal de STAKES,
 // el MEGA SORTEO de ECUAZINO (24-dic-2026) y el número en uso.
 // >>> Cuando Yandry tenga el link de referidos de ECUAZINO, ponlo aquí y vuelve a subir: <<<
-const SORTEO_LINK = '';
-const lineaSorteo = () => `🎁 Participa por el *SORTEO de $150 en premios*, una botella de *Buchanan's* y un *paquete de streaming* para ver partidos, películas y series. Regístrate en *ECUAZINO* y recarga desde *$5* 👉 ${SORTEO_LINK || '*¡link muy pronto!* 🔥'}`;
+const SORTEO_LINK = 'https://ecuazino.com/register/PAYWIN?code=GANADOR&title=TORNEO&utm_source=Otros';
+const lineaSorteo = () => `🎁 Regístrate y participa en el *SORTEO* 👉 ${SORTEO_LINK}`;
 const lineaRegistro = () => SORTEO_LINK ? `🔗 Regístrate aquí 👉 ${SORTEO_LINK}` : '🔗 Link de registro 👉 *¡MUY PRONTO!* Quédate pendiente 👀';
 // Pie corto al final de cada pieza: quita links viejos (Más Parley / stakes / sorteo) y vuelve a poner el pie nuevo.
 function conPie(texto, numero) {
-  let t = String(texto || '').split('\n').filter((l) => !/JoinPlatform|CZtEJjh9WWA3OFbEZgfUf4|SORTEO de \$150/.test(l)).join('\n').trim();
+  // 17 dic 2026: el pie es SOLO el registro (línea corta + link de Ecuazino).
+  let t = String(texto || '').split('\n').filter((l) => !/JoinPlatform|CZtEJjh9WWA3OFbEZgfUf4|SORTEO de \$150|ecuazino\.com\/register|Escríbenos/i.test(l)).join('\n').trim();
   if (!t) return t;
-  const pie = [`📢 Canal de anuncios de *STAKES* 👉 ${STAKES_LINK}`];
-  if (!/MEGA SORTEO/.test(t)) pie.push(lineaSorteo());
-  const n = String(numero || '');
-  if (/^09\d{8}$/.test(n) && n !== NUMERO_PERSONAL && !t.replace(/\D/g, '').includes(n.replace(/\D/g, '').slice(-9))) pie.push(`📲 Escríbenos: *${n}*`);
-  return `${t}\n\n${pie.join('\n')}`;
+  if (/MEGA SORTEO/.test(t)) return t;
+  return `${t}\n\n${lineaSorteo()}`;
 }
 
 // Imágenes FIJAS de piezas del protocolo: si un paso está aquí, sale esta foto (el texto sigue siendo el de la publicidad guardada).
